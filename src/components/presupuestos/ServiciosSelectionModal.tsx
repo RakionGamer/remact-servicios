@@ -8,6 +8,15 @@ import { Search, Plus, Check, Filter } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 
+const INITIAL_VISIBLE_COUNT = 50;
+
+const currencyFormatter = new Intl.NumberFormat('es-CL', {
+  style: 'currency',
+  currency: 'CLP',
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 2,
+});
+
 interface ServiciosSelectionModalProps {
   servicios: any[];
   initialSelectedIds: string[];
@@ -21,6 +30,7 @@ export function ServiciosSelectionModal({ servicios, initialSelectedIds, onAddSe
   const [filterCaracteristica, setFilterCaracteristica] = useState<string>('Todas');
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [otrasSearch, setOtrasSearch] = useState('');
+  const [visibleCount, setVisibleCount] = useState(INITIAL_VISIBLE_COUNT);
 
   const otherCharacteristics = useMemo(() => {
     const allChars = new Set(servicios.map(s => s.caracteristica).filter(c => c && c !== 'Empresa' && c !== 'Particular'));
@@ -51,6 +61,10 @@ export function ServiciosSelectionModal({ servicios, initialSelectedIds, onAddSe
       setTimeout(updateSlider, 50);
     }
   }, [filterCaracteristica, open]);
+
+  useEffect(() => {
+    setVisibleCount(INITIAL_VISIBLE_COUNT);
+  }, [query, filterCaracteristica, open]);
 
   // Filter services based on search query and characteristic
   const filteredServicios = useMemo(() => {
@@ -106,7 +120,7 @@ export function ServiciosSelectionModal({ servicios, initialSelectedIds, onAddSe
     }, 300); // Wait for Dialog to close and restore scroll before updating the background DOM
   };
 
-  const formatMoney = (val: number) => new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP', minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(val);
+  const formatMoney = (val: number) => currencyFormatter.format(val);
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
@@ -239,7 +253,7 @@ export function ServiciosSelectionModal({ servicios, initialSelectedIds, onAddSe
             </div>
           ) : (
             <div className="space-y-1 p-4">
-              {filteredServicios.map(s => {
+              {filteredServicios.slice(0, visibleCount).map(s => {
                 const isSelected = selectedIds.has(s.id);
                 return (
                   <label
@@ -298,6 +312,18 @@ export function ServiciosSelectionModal({ servicios, initialSelectedIds, onAddSe
                   </label>
                 );
               })}
+              {filteredServicios.length > visibleCount && (
+                <div className="pt-3 text-center">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setVisibleCount(prev => prev + INITIAL_VISIBLE_COUNT)}
+                  >
+                    Mostrar más ({filteredServicios.length - visibleCount} restantes)
+                  </Button>
+                </div>
+              )}
             </div>
           )}
         </div>

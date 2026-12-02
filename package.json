@@ -25,6 +25,7 @@
     "date-fns": "^4.4.0",
     "dom-to-image-more": "^3.9.2",
     "dotenv": "^17.4.2",
+    "exceljs": "^4.4.0",
     "html2canvas": "^1.4.1",
     "jose": "^6.2.3",
     "jspdf": "^4.2.1",

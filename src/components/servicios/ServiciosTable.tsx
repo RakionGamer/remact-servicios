@@ -18,12 +18,18 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
-import { ChevronLeft, ChevronRight, Trash2, Loader2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, Pencil, Trash2, Loader2 } from 'lucide-react';
 import { ServicioEditModal } from './ServicioEditModal';
-import { TooltipProvider, Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
 import { deleteServicio } from '@/actions/servicios';
 import { toast } from 'sonner';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+
+const currencyFormatter = new Intl.NumberFormat('es-CL', {
+  style: 'currency',
+  currency: 'CLP',
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 2,
+});
 
 export function ServiciosTable({
   initialServicios,
@@ -36,9 +42,11 @@ export function ServiciosTable({
 }) {
   const [servicios, setServicios] = useState<any[]>(initialServicios);
   const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState<number | 'all'>('all');
+  const [pageSize, setPageSize] = useState<number | 'all'>(20);
+  const [editingServicio, setEditingServicio] = useState<any | null>(null);
   const [deleteId, setDeleteId] = useState<number | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
   const router = useRouter();
 
   useEffect(() => {
@@ -92,8 +100,61 @@ export function ServiciosTable({
     setCurrentPage(1);
   };
 
+  const handleExportExcel = async () => {
+    if (servicios.length === 0) {
+      toast.error('No hay servicios para exportar');
+      return;
+    }
+
+    setIsExporting(true);
+    try {
+      const ExcelJS = (await import('exceljs')).default;
+      const workbook = new ExcelJS.Workbook();
+      const worksheet = workbook.addWorksheet('Servicios');
+
+      worksheet.columns = [
+        { header: 'Ítem', key: 'item', width: 50 },
+        { header: 'Característica', key: 'caracteristica', width: 18 },
+        { header: 'Unidad', key: 'unidad_medida', width: 15 },
+        { header: 'Valor Unitario', key: 'valor_unitario', width: 18 },
+      ];
+
+      worksheet.getRow(1).font = { bold: true };
+
+      for (const s of servicios) {
+        worksheet.addRow({
+          item: s.item ?? '',
+          caracteristica: s.caracteristica ?? '',
+          unidad_medida: s.unidad_medida ?? '',
+          valor_unitario: Number(s.valor_unitario) || 0,
+        });
+      }
+
+      worksheet.getColumn('valor_unitario').numFmt = '$#,##0';
+
+      const buffer = await workbook.xlsx.writeBuffer();
+      const blob = new Blob([buffer], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'servicios.xlsx';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+
+      toast.success(`Se exportaron ${servicios.length} servicios a Excel`);
+    } catch (error) {
+      console.error('Error exporting servicios to xlsx:', error);
+      toast.error('No se pudo exportar el archivo Excel');
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
   return (
-    <TooltipProvider delayDuration={0}>
       <div className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2">
           <div className="flex flex-col sm:flex-row sm:items-center gap-4 w-full sm:w-auto">
@@ -117,7 +178,17 @@ export function ServiciosTable({
               </div>
             </div>
           </div>
-          <div className="flex items-center gap-4 flex-wrap sm:flex-nowrap w-full sm:w-auto justify-end">
+          <div className="flex items-center gap-3 flex-wrap sm:flex-nowrap w-full sm:w-auto justify-end">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleExportExcel}
+              disabled={isExporting || servicios.length === 0}
+              className="gap-2"
+            >
+              {isExporting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+              Exportar Excel
+            </Button>
             {headerAction}
           </div>
         </div>
@@ -183,25 +254,29 @@ export function ServiciosTable({
               
               <div className="pt-4 border-t border-zinc-100 flex justify-between items-center">
                 <div className="font-bold text-emerald-700 text-lg">
-                  {new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP', minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(servicio.valor_unitario)}
+                  {currencyFormatter.format(servicio.valor_unitario)}
                 </div>
                 <div className="flex items-center gap-1 bg-zinc-50 rounded-lg p-1 border border-zinc-100">
-                  <ServicioEditModal
-                    servicio={servicio}
-                    onOptimisticUpdate={handleOptimisticUpdate}
-                    onRevert={handleRevert}
-                    onSuccess={handleSuccess}
-                  />
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button variant="ghost" size="sm" onClick={() => setDeleteId(servicio.id)} className="h-8 w-8 p-0 text-red-500 hover:text-red-700 hover:bg-red-100">
-                        <Trash2 className="w-4 h-4" />
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent>
-                      <p>Eliminar servicio</p>
-                    </TooltipContent>
-                  </Tooltip>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setEditingServicio(servicio)}
+                    title="Editar servicio"
+                    aria-label="Editar servicio"
+                    className="h-8 w-8 p-0 text-zinc-500 hover:text-zinc-800"
+                  >
+                    <Pencil className="w-4 h-4" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setDeleteId(servicio.id)}
+                    title="Eliminar servicio"
+                    aria-label="Eliminar servicio"
+                    className="h-8 w-8 p-0 text-red-500 hover:text-red-700 hover:bg-red-100"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </Button>
                 </div>
               </div>
             </div>
@@ -251,26 +326,30 @@ export function ServiciosTable({
                     </span>
                   </TableCell>
                   <TableCell className="text-right font-medium text-emerald-700">
-                    {new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP', minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(servicio.valor_unitario)}
+                    {currencyFormatter.format(servicio.valor_unitario)}
                   </TableCell>
                   <TableCell className="text-right">
                     <div className="flex justify-end items-center gap-1">
-                      <ServicioEditModal
-                        servicio={servicio}
-                        onOptimisticUpdate={handleOptimisticUpdate}
-                        onRevert={handleRevert}
-                        onSuccess={handleSuccess}
-                      />
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <Button variant="ghost" size="sm" onClick={() => setDeleteId(servicio.id)} className="px-2 text-zinc-500 hover:text-red-600 hover:bg-red-50">
-                            <Trash2 className="w-4 h-4" />
-                          </Button>
-                        </TooltipTrigger>
-                        <TooltipContent>
-                          <p>Eliminar servicio</p>
-                        </TooltipContent>
-                      </Tooltip>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setEditingServicio(servicio)}
+                        title="Editar servicio"
+                        aria-label="Editar servicio"
+                        className="px-2 text-zinc-500 hover:text-zinc-800"
+                      >
+                        <Pencil className="w-4 h-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setDeleteId(servicio.id)}
+                        title="Eliminar servicio"
+                        aria-label="Eliminar servicio"
+                        className="px-2 text-zinc-500 hover:text-red-600 hover:bg-red-50"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
                     </div>
                   </TableCell>
                 </TableRow>
@@ -314,6 +393,15 @@ export function ServiciosTable({
         </div>
       </div>
 
+      <ServicioEditModal
+        servicio={editingServicio}
+        open={editingServicio !== null}
+        onOpenChange={(open) => { if (!open) setEditingServicio(null); }}
+        onOptimisticUpdate={handleOptimisticUpdate}
+        onRevert={handleRevert}
+        onSuccess={handleSuccess}
+      />
+
       <Dialog open={deleteId !== null} onOpenChange={(open) => !open && !isDeleting && setDeleteId(null)}>
         <DialogContent>
           <DialogHeader>
@@ -334,6 +422,5 @@ export function ServiciosTable({
         </DialogContent>
       </Dialog>
     </div>
-    </TooltipProvider>
   );
 }

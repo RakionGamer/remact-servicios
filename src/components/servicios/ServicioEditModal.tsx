@@ -1,41 +1,66 @@
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { updateServicio } from '@/actions/servicios';
-import { Loader2, Pencil } from 'lucide-react';
-import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
+import { Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 
+const decimalFormatter = new Intl.NumberFormat('es-CL', {
+  style: 'decimal',
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 2,
+});
+
+const integerFormatter = new Intl.NumberFormat('es-CL');
+
+function formatValorInput(value: unknown): string {
+  if (value === null || value === undefined || value === '') return '';
+  const num = Number(value);
+  return Number.isFinite(num) ? decimalFormatter.format(num) : '';
+}
+
 interface ServicioEditModalProps {
-  servicio: any;
+  servicio: any | null;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   onOptimisticUpdate: (id: number, data: any) => void;
   onRevert: (id: number, original: any) => void;
   onSuccess: () => void;
 }
 
-export function ServicioEditModal({ servicio, onOptimisticUpdate, onRevert, onSuccess }: ServicioEditModalProps) {
-  const [open, setOpen] = useState(false);
+export function ServicioEditModal({
+  servicio,
+  open,
+  onOpenChange,
+  onOptimisticUpdate,
+  onRevert,
+  onSuccess,
+}: ServicioEditModalProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
   // Inputs controlados — evitan el flicker cuando el Server Component re-renderiza con nuevos props
-  const [itemValue, setItemValue] = useState(servicio.item);
-  const [caracteristicaValue, setCaracteristicaValue] = useState<string>(servicio.caracteristica || '');
-  const [zonaValue, setZonaValue] = useState<'Oeste' | 'Este' | ''>((servicio.zona as any) || '');
-  const [valorValue, setValorValue] = useState(() => {
-    return servicio.valor_unitario
-      ? new Intl.NumberFormat('es-CL', { style: 'decimal', minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(Number(servicio.valor_unitario))
-      : '';
-  });
-  const [unidadValue, setUnidadValue] = useState(servicio.unidad_medida || '');
+  const [itemValue, setItemValue] = useState('');
+  const [caracteristicaValue, setCaracteristicaValue] = useState<string>('');
+  const [zonaValue, setZonaValue] = useState<'Oeste' | 'Este' | ''>('');
+  const [valorValue, setValorValue] = useState('');
+  const [unidadValue, setUnidadValue] = useState('');
 
   const zonaRef = useRef<HTMLDivElement>(null);
   const [zonaSliderStyle, setZonaSliderStyle] = useState({ left: 0, width: 0, opacity: 0 });
 
-
+  useEffect(() => {
+    if (!open || !servicio) return;
+    setItemValue(servicio.item || '');
+    setCaracteristicaValue(servicio.caracteristica || '');
+    setZonaValue((servicio.zona as any) || '');
+    setUnidadValue(servicio.unidad_medida || '');
+    setValorValue(formatValorInput(servicio.valor_unitario));
+    setError('');
+  }, [open, servicio]);
 
   useEffect(() => {
     if (!open) return;
@@ -64,17 +89,6 @@ export function ServicioEditModal({ servicio, onOptimisticUpdate, onRevert, onSu
     return () => clearTimeout(timeout);
   }, [zonaValue, open]);
 
-  const handleOpen = () => {
-    // Sincronizar estado local con los props al abrir
-    setItemValue(servicio.item || '');
-    setCaracteristicaValue(servicio.caracteristica || '');
-    setZonaValue((servicio.zona as any) || '');
-    setUnidadValue(servicio.unidad_medida || '');
-    setValorValue(servicio.valor_unitario ? new Intl.NumberFormat('es-CL', { minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(servicio.valor_unitario) : '');
-    setError('');
-    setOpen(true);
-  };
-
   const handleValorChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     let rawValue = e.target.value.replace(/[^0-9,]/g, '');
 
@@ -91,7 +105,7 @@ export function ServicioEditModal({ servicio, onOptimisticUpdate, onRevert, onSu
     if (rawValue.endsWith(',')) {
       const integerPart = rawValue.slice(0, -1);
       if (integerPart) {
-        const formatted = new Intl.NumberFormat('es-CL').format(parseInt(integerPart, 10));
+        const formatted = integerFormatter.format(parseInt(integerPart, 10));
         setValorValue(`${formatted},`);
       } else {
         setValorValue('0,');
@@ -101,18 +115,19 @@ export function ServicioEditModal({ servicio, onOptimisticUpdate, onRevert, onSu
 
     if (rawValue.includes(',')) {
       const [intPart, decPart] = rawValue.split(',');
-      const formattedInt = new Intl.NumberFormat('es-CL').format(parseInt(intPart || '0', 10));
+      const formattedInt = integerFormatter.format(parseInt(intPart || '0', 10));
       const limitedDec = decPart.slice(0, 2);
       setValorValue(`${formattedInt},${limitedDec}`);
       return;
     }
 
-    const formatted = new Intl.NumberFormat('es-CL').format(parseInt(rawValue, 10));
+    const formatted = integerFormatter.format(parseInt(rawValue, 10));
     setValorValue(formatted);
   };
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (!servicio) return;
     setLoading(true);
     setError('');
 
@@ -134,7 +149,7 @@ export function ServicioEditModal({ servicio, onOptimisticUpdate, onRevert, onSu
 
     if (result.success) {
       // 3a. Éxito: cerrar modal y sincronizar con el servidor
-      setOpen(false);
+      onOpenChange(false);
       toast.success('Servicio actualizado correctamente');
       onSuccess();
       setTimeout(() => setLoading(false), 500);
@@ -147,19 +162,7 @@ export function ServicioEditModal({ servicio, onOptimisticUpdate, onRevert, onSu
   }
 
   return (
-    <Dialog open={open} onOpenChange={(v) => { if (!v) setOpen(false); }}>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <DialogTrigger asChild>
-            <Button variant="ghost" size="sm" onClick={handleOpen} className="px-2 text-zinc-500 hover:text-zinc-800">
-              <Pencil className="w-4 h-4" />
-            </Button>
-          </DialogTrigger>
-        </TooltipTrigger>
-        <TooltipContent>
-          <p>Editar servicio</p>
-        </TooltipContent>
-      </Tooltip>
+    <Dialog open={open} onOpenChange={(v) => { if (!v && !loading) onOpenChange(false); }}>
       <DialogContent className="sm:max-w-[500px] p-6" onCloseAutoFocus={(e) => e.preventDefault()}>
         <DialogHeader className="mb-4">
           <DialogTitle className="text-xl">Editar Servicio</DialogTitle>
@@ -282,7 +285,7 @@ export function ServicioEditModal({ servicio, onOptimisticUpdate, onRevert, onSu
           )}
 
           <div className="flex justify-end gap-3 pt-2">
-            <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
+            <Button type="button" variant="ghost" onClick={() => onOpenChange(false)} disabled={loading}>
               Cancelar
             </Button>
             <Button type="submit" disabled={loading}>
