@@ -1,0 +1,52 @@
+import { redirect } from 'next/navigation';
+import { getSession } from '@/actions/auth';
+import { getCheckoutVisitas } from '@/actions/checkout';
+import { getClientes } from '@/actions/clientes';
+import { getUsuarios } from '@/actions/usuarios';
+import { CheckoutClient } from '@/components/checkout/CheckoutClient';
+
+export const dynamic = 'force-dynamic';
+
+export default async function CheckoutPage() {
+  const session = await getSession();
+  if (!session) {
+    redirect('/');
+  }
+
+  const isAdmin = session.rol === 'ADMIN';
+
+  const [visitasRes, clientesRes, usuariosRes] = await Promise.all([
+    getCheckoutVisitas(),
+    getClientes(),
+    getUsuarios(),
+  ]);
+
+  const visitas = visitasRes.success && visitasRes.data ? visitasRes.data : [];
+
+  const clientes = (clientesRes.success && clientesRes.data ? clientesRes.data : []).map(
+    (c: any) => ({
+      id: Number(c.id),
+      razon_social: String(c.razon_social || ''),
+      identificador_fiscal: String(c.identificador_fiscal || ''),
+      correo: String(c.correo || ''),
+      tipo_cliente: c.tipo_cliente,
+    })
+  );
+
+  const usuarios = (usuariosRes.success && usuariosRes.data ? usuariosRes.data : []).map(
+    (u: any) => ({
+      id: Number(u.id),
+      nombre: String(u.nombre || ''),
+      rol: String(u.rol || ''),
+    })
+  );
+
+  return (
+    <CheckoutClient
+      initialVisitas={visitas}
+      isAdmin={isAdmin}
+      clientes={clientes}
+      usuarios={usuarios}
+    />
+  );
+}

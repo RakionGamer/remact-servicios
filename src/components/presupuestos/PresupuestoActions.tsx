@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { updatePresupuestoEstado, duplicatePresupuesto } from '@/actions/presupuestos';
-import { Loader2, CheckCircle2, XCircle, Send, Edit, Clock, Copy } from 'lucide-react';
+import { Loader2, CheckCircle2, XCircle, Send, Edit, Clock, Copy, FolderKanban } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { io as ClientIO } from 'socket.io-client';
 import { toast } from 'sonner';
@@ -90,6 +90,18 @@ export function PresupuestoActions({ presupuestoId, estado, userRole }: Props) {
         <Button variant="outline" onClick={handleDuplicate} disabled={isDuplicating || loading} className="h-auto py-3 font-medium border-zinc-300 w-full sm:flex-1 whitespace-normal">
           {isDuplicating ? <Loader2 className="w-4 h-4 mr-2 animate-spin shrink-0" /> : <Copy className="w-4 h-4 mr-2 shrink-0" />}
           <span>Duplicar</span>
+        </Button>
+      )}
+
+      {(userRole === 'VENDEDOR' || userRole === 'ADMIN') && (
+        <Button
+          variant="outline"
+          onClick={() => router.push(`/dashboard/proyectos?fromPresupuesto=${presupuestoId}`)}
+          disabled={loading}
+          className="h-auto py-3 font-medium border-indigo-200 text-indigo-700 hover:bg-indigo-50 hover:text-indigo-800 w-full sm:flex-1 whitespace-normal"
+        >
+          <FolderKanban className="w-4 h-4 mr-2 shrink-0" />
+          <span>Crear Proyecto</span>
         </Button>
       )}
 

@@ -46,6 +46,14 @@ app.prepare().then(() => {
     socket.on('presupuesto-updated', (data) => {
       io.to(data.roomId).emit('presupuesto-updated-broadcast', data);
     });
+
+    socket.on('proyecto-updated', (data) => {
+      io.to(data.roomId).emit('proyecto-updated-broadcast', data);
+    });
+
+    socket.on('checkout-updated', (data) => {
+      io.to(data.roomId).emit('checkout-updated-broadcast', data);
+    });
   });
 
   server.once('error', (err) => {

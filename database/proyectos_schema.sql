@@ -1,0 +1,70 @@
+-- Módulo de Gestión de Proyectos (Kanban, Requerimientos/Costos y Facturación/Cobranza)
+-- Idempotente: seguro de ejecutar múltiples veces
+
+CREATE TABLE IF NOT EXISTS proyectos (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    nombre VARCHAR(255) NOT NULL,
+    estado ENUM('COTIZADO', 'EN_PROCESO', 'STAND_BY', 'CULMINADO', 'FACTURADO', 'COBRADO') NOT NULL DEFAULT 'COTIZADO',
+    orden_kanban INT NOT NULL DEFAULT 0,
+    encargado_id INT NULL,
+    encargado_nombre VARCHAR(255) NULL,
+    presupuesto_id INT NULL,
+    cliente_id INT NULL,
+    cliente_nombre VARCHAR(255) NULL,
+    direccion TEXT NULL,
+    fecha_solicitud DATE NULL,
+    fecha_inicio DATE NULL,
+    fecha_fin DATE NULL,
+    moneda ENUM('CLP', 'UF') NOT NULL DEFAULT 'CLP',
+    valor_uf DECIMAL(12,2) NULL,
+    monto_neto DECIMAL(14,2) NOT NULL DEFAULT 0,
+    aplica_iva TINYINT(1) NOT NULL DEFAULT 1,
+    iva_porcentaje DECIMAL(5,2) NOT NULL DEFAULT 19.00,
+    iva_monto DECIMAL(14,2) NOT NULL DEFAULT 0,
+    total DECIMAL(14,2) NOT NULL DEFAULT 0,
+    notas TEXT NULL,
+    archivado TINYINT(1) NOT NULL DEFAULT 0,
+    creado_por INT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_proyectos_estado (estado, archivado),
+    INDEX idx_proyectos_cliente (cliente_id),
+    INDEX idx_proyectos_presupuesto (presupuesto_id),
+    FOREIGN KEY (encargado_id) REFERENCES usuarios(id) ON DELETE SET NULL,
+    FOREIGN KEY (presupuesto_id) REFERENCES presupuestos(id) ON DELETE SET NULL,
+    FOREIGN KEY (cliente_id) REFERENCES clientes(id) ON DELETE SET NULL,
+    FOREIGN KEY (creado_por) REFERENCES usuarios(id) ON DELETE SET NULL
+);
+
+CREATE TABLE IF NOT EXISTS proyecto_items (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    proyecto_id INT NOT NULL,
+    categoria ENUM('MATERIALES', 'PERSONAL', 'PERMISOS', 'OTROS') NOT NULL DEFAULT 'MATERIALES',
+    descripcion VARCHAR(255) NOT NULL,
+    completado TINYINT(1) NOT NULL DEFAULT 0,
+    costo DECIMAL(14,2) NOT NULL DEFAULT 0,
+    notas VARCHAR(255) NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_proyecto_items_proyecto (proyecto_id),
+    FOREIGN KEY (proyecto_id) REFERENCES proyectos(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS proyecto_facturas (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    proyecto_id INT NOT NULL,
+    numero_factura VARCHAR(100) NULL,
+    descripcion VARCHAR(255) NULL,
+    fecha_emision DATE NULL,
+    monto_neto DECIMAL(14,2) NOT NULL DEFAULT 0,
+    aplica_iva TINYINT(1) NOT NULL DEFAULT 1,
+    iva_monto DECIMAL(14,2) NOT NULL DEFAULT 0,
+    total DECIMAL(14,2) NOT NULL DEFAULT 0,
+    monto_pagado DECIMAL(14,2) NOT NULL DEFAULT 0,
+    estado_pago ENUM('PENDIENTE', 'EN_ESPERA', 'PARCIAL', 'PAGADO') NOT NULL DEFAULT 'PENDIENTE',
+    notas TEXT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_proyecto_facturas_proyecto (proyecto_id),
+    INDEX idx_proyecto_facturas_estado (estado_pago),
+    FOREIGN KEY (proyecto_id) REFERENCES proyectos(id) ON DELETE CASCADE
+);

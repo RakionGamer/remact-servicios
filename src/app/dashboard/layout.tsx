@@ -10,9 +10,9 @@ export default function DashboardLayout({
   return (
     <SidebarProvider>
       <AppSidebar />
-      <SidebarInset>
+      <SidebarInset className="min-w-0">
         <Header />
-        <main className="flex-1 p-6 md:p-8 overflow-auto bg-gray-50/50">
+        <main className="flex-1 min-w-0 p-4 sm:p-6 md:p-8 overflow-y-auto overflow-x-hidden bg-gray-50/50">
           {children}
         </main>
       </SidebarInset>
