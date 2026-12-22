@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
-import { getSession } from '@/actions/auth';
+import { getCurrentUserAuth } from '@/actions/auth';
 import { getCheckoutVisitas } from '@/actions/checkout';
 import { getClientes } from '@/actions/clientes';
 import { getUsuarios } from '@/actions/usuarios';
@@ -8,12 +8,15 @@ import { CheckoutClient } from '@/components/checkout/CheckoutClient';
 export const dynamic = 'force-dynamic';
 
 export default async function CheckoutPage() {
-  const session = await getSession();
-  if (!session) {
+  const auth = await getCurrentUserAuth();
+  if (!auth) {
     redirect('/');
   }
+  if (!auth.isAdmin && !auth.permisos.checkout.ver) {
+    redirect('/dashboard');
+  }
 
-  const isAdmin = session.rol === 'ADMIN';
+  const isAdmin = auth.isAdmin;
 
   const [visitasRes, clientesRes, usuariosRes] = await Promise.all([
     getCheckoutVisitas(),
@@ -45,7 +48,7 @@ export default async function CheckoutPage() {
     <CheckoutClient
       initialVisitas={visitas}
       isAdmin={isAdmin}
-      currentUserId={Number(session.id) || 0}
+      currentUserId={auth.id}
       clientes={clientes}
       usuarios={usuarios}
     />

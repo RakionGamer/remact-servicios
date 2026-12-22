@@ -1,16 +1,16 @@
 import { redirect } from 'next/navigation';
-import { getSession } from '@/actions/auth';
+import { getCurrentUserAuth } from '@/actions/auth';
 import { getFlujoMovimientos } from '@/actions/flujo';
 import { FlujoClient } from '@/components/flujo/FlujoClient';
 
 export const dynamic = 'force-dynamic';
 
 export default async function FlujoPage() {
-  const session = await getSession();
-  if (!session) {
+  const auth = await getCurrentUserAuth();
+  if (!auth) {
     redirect('/');
   }
-  if (session.rol !== 'ADMIN') {
+  if (!auth.isAdmin && !auth.permisos.flujo.ver) {
     redirect('/dashboard');
   }
 

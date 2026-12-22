@@ -2,7 +2,7 @@
 
 import pool from '@/lib/db';
 import { revalidatePath } from 'next/cache';
-import { getSession } from '@/actions/auth';
+import { getCurrentUserAuth } from '@/actions/auth';
 import {
   ProyectoEstado,
   ProyectoMoneda,
@@ -22,17 +22,26 @@ const VALID_CATEGORIAS: ItemCategoria[] = ['MATERIALES', 'PERSONAL', 'PERMISOS',
 const VALID_ESTADOS_PAGO: FacturaEstadoPago[] = ['PENDIENTE', 'EN_ESPERA', 'PARCIAL', 'PAGADO'];
 
 async function getAuthContext() {
-  const session = await getSession();
-  if (!session) {
-    return { authenticated: false as const, session: null, isAdmin: false };
+  const auth = await getCurrentUserAuth();
+  if (!auth) {
+    return {
+      authenticated: false as const,
+      session: null,
+      isAdmin: false,
+      canCreate: false,
+      canEdit: false,
+      canDelete: false,
+      canChangeOthersStatus: false,
+    };
   }
-  const rol = String(session.rol || '');
-  const isAdmin = rol === 'ADMIN';
-  const canAccess = rol === 'ADMIN' || rol === 'VENDEDOR';
   return {
-    authenticated: canAccess,
-    session,
-    isAdmin,
+    authenticated: auth.isAdmin || auth.permisos.proyectos.ver,
+    session: auth,
+    isAdmin: auth.isAdmin || auth.permisos.proyectos.ver_costos,
+    canCreate: auth.isAdmin || auth.permisos.proyectos.crear,
+    canEdit: auth.isAdmin || auth.permisos.proyectos.editar,
+    canDelete: auth.isAdmin || auth.permisos.proyectos.eliminar,
+    canChangeOthersStatus: auth.isAdmin || auth.permisos.proyectos.cambiar_estado_otros,
   };
 }
 
@@ -700,12 +709,24 @@ export async function updateProyectoEstado(
 ) {
   try {
     const auth = await getAuthContext();
-    if (!auth.authenticated) {
+    if (!auth.authenticated || !auth.session) {
       return { success: false, error: 'No autorizado' };
     }
 
     if (!PROYECTO_ESTADOS.includes(nuevoEstado)) {
       return { success: false, error: 'Estado inválido' };
+    }
+
+    if (!auth.canChangeOthersStatus) {
+      const [rows] = await pool.query('SELECT encargado_id FROM proyectos WHERE id = ? LIMIT 1', [id]);
+      const proy = (rows as any[])[0];
+      if (!proy) return { success: false, error: 'Proyecto no encontrado' };
+      if (Number(proy.encargado_id) !== auth.session.id) {
+        return {
+          success: false,
+          error: 'No tienes permiso para cambiar el estatus de proyectos asignados a otros usuarios',
+        };
+      }
     }
 
     if (typeof nuevoOrden === 'number') {
@@ -733,12 +754,38 @@ export async function reorderProyectosKanban(
   const connection = await pool.getConnection();
   try {
     const auth = await getAuthContext();
-    if (!auth.authenticated) {
+    if (!auth.authenticated || !auth.session) {
       return { success: false, error: 'No autorizado' };
     }
 
     if (!Array.isArray(updates) || updates.length === 0) {
       return { success: true };
+    }
+
+    if (!auth.canChangeOthersStatus) {
+      const ids = updates.map((u) => Number(u.id)).filter(Boolean);
+      if (ids.length > 0) {
+        const [rows] = await connection.query(
+          `SELECT id, estado, encargado_id FROM proyectos WHERE id IN (${ids.map(() => '?').join(',')})`,
+          ids
+        );
+        const byId = new Map<number, { estado: string; encargado_id: number | null }>();
+        for (const r of rows as any[]) {
+          byId.set(Number(r.id), {
+            estado: String(r.estado),
+            encargado_id: r.encargado_id ? Number(r.encargado_id) : null,
+          });
+        }
+        for (const item of updates) {
+          const existing = byId.get(Number(item.id));
+          if (existing && existing.estado !== item.estado && existing.encargado_id !== auth.session.id) {
+            return {
+              success: false,
+              error: 'No tienes permiso para cambiar el estatus de proyectos asignados a otros usuarios',
+            };
+          }
+        }
+      }
     }
 
     await connection.beginTransaction();

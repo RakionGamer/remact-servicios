@@ -2,7 +2,7 @@
 
 import pool from '@/lib/db';
 import { revalidatePath } from 'next/cache';
-import { getSession } from '@/actions/auth';
+import { getCurrentUserAuth } from '@/actions/auth';
 import { CheckoutStatus, CheckoutVisita } from '@/types/checkout';
 import { toInputDate } from '@/types/proyectos';
 
@@ -10,15 +10,14 @@ const VALID_STATUSES: CheckoutStatus[] = ['PENDIENTE', 'EN_CURSO', 'COMPLETADO',
 const VALID_BANCOS = ['SANTANDER', 'EFECTIVO'];
 
 async function getAuthContext() {
-  const session = await getSession();
-  if (!session) {
+  const auth = await getCurrentUserAuth();
+  if (!auth) {
     return { authenticated: false as const, session: null, isAdmin: false };
   }
-  const rol = String(session.rol || '');
   return {
-    authenticated: rol === 'ADMIN' || rol === 'VENDEDOR',
-    session,
-    isAdmin: rol === 'ADMIN',
+    authenticated: auth.isAdmin || auth.permisos.checkout.ver,
+    session: auth,
+    isAdmin: auth.isAdmin,
   };
 }
 

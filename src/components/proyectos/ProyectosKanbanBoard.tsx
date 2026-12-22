@@ -68,6 +68,8 @@ interface ProyectosKanbanBoardProps {
   usuarios: SimpleUsuario[];
   presupuestos: SimplePresupuesto[];
   fromPresupuestoId?: number | null;
+  currentUserId?: number;
+  canChangeOthersStatus?: boolean;
 }
 
 type DateFieldFilter = 'ANY' | 'SOLICITUD' | 'INICIO' | 'FIN';
@@ -124,6 +126,8 @@ export function ProyectosKanbanBoard({
   usuarios,
   presupuestos,
   fromPresupuestoId = null,
+  currentUserId = 0,
+  canChangeOthersStatus = true,
 }: ProyectosKanbanBoardProps) {
   const router = useRouter();
   const [proyectos, setProyectos] = useState<ProyectoCard[]>(initialProyectos);
@@ -409,6 +413,16 @@ export function ProyectosKanbanBoard({
   };
 
   const handleStatusChange = (proyectoId: number, nuevoEstado: ProyectoEstado) => {
+    const target = proyectos.find((p) => p.id === proyectoId);
+    if (
+      target &&
+      target.estado !== nuevoEstado &&
+      !canChangeOthersStatus &&
+      Number(target.encargado_id) !== currentUserId
+    ) {
+      toast.error('Solo puedes cambiar el estatus de tus proyectos asignados');
+      return;
+    }
     moveCard(proyectoId, nuevoEstado);
   };
 

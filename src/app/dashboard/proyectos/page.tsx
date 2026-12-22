@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
-import { getSession } from '@/actions/auth';
+import { getCurrentUserAuth } from '@/actions/auth';
 import { getProyectosKanban } from '@/actions/proyectos';
 import { getClientes } from '@/actions/clientes';
 import { getUsuarios } from '@/actions/usuarios';
@@ -13,14 +13,17 @@ export default async function ProyectosPage({
 }: {
   searchParams: Promise<any>;
 }) {
-  const session = await getSession();
-  if (!session) {
+  const auth = await getCurrentUserAuth();
+  if (!auth) {
     redirect('/');
   }
+  if (!auth.isAdmin && !auth.permisos.proyectos.ver) {
+    redirect('/dashboard');
+  }
 
-  const isAdmin = session.rol === 'ADMIN';
+  const isAdmin = auth.isAdmin || auth.permisos.proyectos.ver_costos;
   const params = await searchParams;
-  const showArchivados = isAdmin && params?.archivados === 'true';
+  const showArchivados = auth.isAdmin && params?.archivados === 'true';
   const fromPresupuestoRaw = params?.fromPresupuesto ? parseInt(params.fromPresupuesto, 10) : null;
   const fromPresupuestoId =
     fromPresupuestoRaw && !Number.isNaN(fromPresupuestoRaw) ? fromPresupuestoRaw : null;
@@ -73,6 +76,8 @@ export default async function ProyectosPage({
       usuarios={usuarios}
       presupuestos={presupuestos}
       fromPresupuestoId={fromPresupuestoId}
+      currentUserId={auth.id}
+      canChangeOthersStatus={auth.isAdmin || auth.permisos.proyectos.cambiar_estado_otros}
     />
   );
 }

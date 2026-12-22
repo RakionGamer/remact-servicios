@@ -1,3 +1,5 @@
+import { redirect } from 'next/navigation';
+import { getCurrentUserAuth } from '@/actions/auth';
 import { getUsuarios } from '@/actions/usuarios';
 import { UsuarioFormModal } from '@/components/usuarios/UsuarioFormModal';
 import { UsuariosTable } from '@/components/usuarios/UsuariosTable';
@@ -6,6 +8,11 @@ import { SearchInput } from '@/components/ui/search-input';
 export const dynamic = 'force-dynamic';
 
 export default async function UsuariosPage({ searchParams }: { searchParams: Promise<any> }) {
+  const auth = await getCurrentUserAuth();
+  if (!auth?.isAdmin) {
+    redirect('/dashboard');
+  }
+
   const params = await searchParams;
   const query = params?.q?.toLowerCase() || '';
   const result = await getUsuarios();

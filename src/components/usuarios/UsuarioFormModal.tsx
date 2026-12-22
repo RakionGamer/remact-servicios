@@ -5,15 +5,24 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, Dialog
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { createUsuario } from '@/actions/usuarios';
+import { getDefaultPermissionsForRole, UserRole } from '@/lib/permisos';
 import { Loader2 } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+
+const ROLE_OPTIONS: { value: UserRole; label: string; hint: string }[] = [
+  { value: 'ADMIN', label: 'Administrador', hint: 'Acceso total y gestión de usuarios' },
+  { value: 'SUPERVISOR', label: 'Supervisor', hint: 'Operación amplia sin gestionar usuarios' },
+  { value: 'VENDEDOR', label: 'Vendedor', hint: 'Ventas, presupuestos y seguimiento' },
+  { value: 'EMPLEADO', label: 'Empleado', hint: 'Solo asignación de tareas y proyectos' },
+];
 
 export function UsuarioFormModal() {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  
-  const [rol, setRol] = useState('ADMIN');
-  // Cargar clientes ya no es necesario ya que el rol CLIENTE no existe
+  const router = useRouter();
+
+  const [rol, setRol] = useState<UserRole>('EMPLEADO');
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -26,6 +35,7 @@ export function UsuarioFormModal() {
       email: formData.get('email'),
       password: formData.get('password'),
       rol: rol,
+      permisos: getDefaultPermissionsForRole(rol),
       cliente_id: null,
     };
 
@@ -33,7 +43,8 @@ export function UsuarioFormModal() {
 
     if (result.success) {
       setOpen(false);
-      setRol('ADMIN');
+      setRol('EMPLEADO');
+      router.refresh();
     } else {
       if (result.error?.includes('Duplicate entry')) {
         setError('Ya existe un usuario con este correo electrónico.');
@@ -60,23 +71,21 @@ export function UsuarioFormModal() {
         <form onSubmit={handleSubmit} className="space-y-5">
           <div className="space-y-1.5">
             <label className="text-sm font-semibold text-zinc-800 dark:text-zinc-200">Rol de Acceso <span className="text-red-500">*</span></label>
-            <div className="grid grid-cols-2 gap-2 h-10">
-              <Button 
-                type="button" 
-                variant={rol === 'ADMIN' ? 'default' : 'outline'} 
-                onClick={() => setRol('ADMIN')}
-                className="w-full h-full"
-              >
-                Administrador
-              </Button>
-              <Button 
-                type="button" 
-                variant={rol === 'VENDEDOR' ? 'default' : 'outline'} 
-                onClick={() => setRol('VENDEDOR')}
-                className="w-full h-full"
-              >
-                Vendedor
-              </Button>
+            <div className="grid grid-cols-2 gap-2">
+              {ROLE_OPTIONS.map((opt) => (
+                <Button
+                  key={opt.value}
+                  type="button"
+                  variant={rol === opt.value ? 'default' : 'outline'}
+                  onClick={() => setRol(opt.value)}
+                  className="w-full h-auto py-2 px-3 flex flex-col items-start text-left"
+                >
+                  <span className="font-semibold text-xs">{opt.label}</span>
+                  <span className={`text-[10px] font-normal leading-tight mt-0.5 ${rol === opt.value ? 'text-zinc-200' : 'text-zinc-500'}`}>
+                    {opt.hint}
+                  </span>
+                </Button>
+              ))}
             </div>
           </div>
 

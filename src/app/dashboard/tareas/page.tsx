@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
-import { getSession } from '@/actions/auth';
+import { getCurrentUserAuth } from '@/actions/auth';
 import { getTareas } from '@/actions/tareas';
 import { getUsuarios } from '@/actions/usuarios';
 import { TareasClient } from '@/components/tareas/TareasClient';
@@ -7,12 +7,15 @@ import { TareasClient } from '@/components/tareas/TareasClient';
 export const dynamic = 'force-dynamic';
 
 export default async function TareasPage() {
-  const session = await getSession();
-  if (!session) {
+  const auth = await getCurrentUserAuth();
+  if (!auth) {
     redirect('/');
   }
+  if (!auth.isAdmin && !auth.permisos.tareas.ver) {
+    redirect('/dashboard');
+  }
 
-  const isAdmin = session.rol === 'ADMIN';
+  const isAdmin = auth.isAdmin;
 
   const [tareasRes, usuariosRes] = await Promise.all([
     getTareas(),
@@ -32,8 +35,12 @@ export default async function TareasPage() {
     <TareasClient
       initialTareas={tareas}
       isAdmin={isAdmin}
-      currentUserId={Number(session.id) || 0}
+      currentUserId={auth.id}
       usuarios={usuarios}
+      canCreate={auth.isAdmin || auth.permisos.tareas.crear}
+      canEdit={auth.isAdmin || auth.permisos.tareas.editar}
+      canDelete={auth.isAdmin || auth.permisos.tareas.eliminar}
+      canChangeOthersStatus={auth.isAdmin || auth.permisos.tareas.cambiar_estado_otros}
     />
   );
 }

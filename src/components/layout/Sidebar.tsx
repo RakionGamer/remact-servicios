@@ -11,31 +11,38 @@ import {
   SidebarFooter,
 } from '@/components/ui/sidebar';
 import Link from 'next/link';
-import { Home, Users, Briefcase, FileText, Shield, Settings, Calculator, FolderKanban, ClipboardCheck, ListTodo, Wallet } from 'lucide-react';
-import { getSession } from '@/actions/auth';
+import { Home, Users, Briefcase, FileText, Shield, Settings, Calculator, FolderKanban, ClipboardCheck, ListTodo, Wallet, IdCard } from 'lucide-react';
+import { getCurrentUserAuth } from '@/actions/auth';
+import { ModuloKey } from '@/lib/permisos';
 import { LogoutButton } from './LogoutButton';
 
-const items = [
-  { title: 'Inicio', url: '/dashboard', icon: Home },
-  { title: 'Usuarios', url: '/dashboard/usuarios', icon: Shield },
-  { title: 'Clientes', url: '/dashboard/clientes', icon: Users },
-  { title: 'Servicios', url: '/dashboard/servicios', icon: Briefcase },
-  { title: 'Presupuestos', url: '/dashboard/presupuestos', icon: Calculator },
-  { title: 'Proyectos', url: '/dashboard/proyectos', icon: FolderKanban },
-  { title: 'Checkout', url: '/dashboard/checkout', icon: ClipboardCheck },
-  { title: 'Tareas', url: '/dashboard/tareas', icon: ListTodo },
-  { title: 'Flujo de Caja', url: '/dashboard/flujo', icon: Wallet },
-  { title: 'Informes', url: '/dashboard/informes', icon: FileText },
-  { title: 'Configuración', url: '/dashboard/configuracion', icon: Settings },
+const items: { title: string; url: string; icon: any; modulo?: ModuloKey; adminOnly?: boolean }[] = [
+  { title: 'Inicio', url: '/dashboard', icon: Home, modulo: 'inicio' },
+  { title: 'Usuarios', url: '/dashboard/usuarios', icon: Shield, adminOnly: true },
+  { title: 'Personal', url: '/dashboard/personal', icon: IdCard, modulo: 'personal' },
+  { title: 'Clientes', url: '/dashboard/clientes', icon: Users, modulo: 'clientes' },
+  { title: 'Servicios', url: '/dashboard/servicios', icon: Briefcase, modulo: 'servicios' },
+  { title: 'Presupuestos', url: '/dashboard/presupuestos', icon: Calculator, modulo: 'presupuestos' },
+  { title: 'Proyectos', url: '/dashboard/proyectos', icon: FolderKanban, modulo: 'proyectos' },
+  { title: 'Checkout', url: '/dashboard/checkout', icon: ClipboardCheck, modulo: 'checkout' },
+  { title: 'Tareas', url: '/dashboard/tareas', icon: ListTodo, modulo: 'tareas' },
+  { title: 'Flujo de Caja', url: '/dashboard/flujo', icon: Wallet, modulo: 'flujo' },
+  { title: 'Informes', url: '/dashboard/informes', icon: FileText, modulo: 'informes' },
+  { title: 'Configuración', url: '/dashboard/configuracion', icon: Settings, modulo: 'configuracion' },
 ];
 
 export async function AppSidebar() {
-  const session = await getSession();
-  const isAdmin = session?.rol === 'ADMIN';
+  const auth = await getCurrentUserAuth();
+  const isAdmin = auth?.isAdmin ?? false;
 
   const filteredItems = items.filter(item => {
     if (isAdmin) return true;
-    return ['Inicio', 'Clientes', 'Presupuestos', 'Proyectos', 'Checkout', 'Tareas', 'Informes', 'Configuración'].includes(item.title);
+    if (item.adminOnly) return false;
+    if (!auth) return false;
+    if (item.modulo) {
+      return Boolean(auth.permisos[item.modulo]?.ver);
+    }
+    return false;
   });
 
   return (

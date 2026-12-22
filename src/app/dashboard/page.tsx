@@ -20,7 +20,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { getDashboardStats } from '@/actions/dashboard';
-import { getSession } from '@/actions/auth';
+import { getCurrentUserAuth } from '@/actions/auth';
 import { OverviewChart } from '@/components/dashboard/OverviewChart';
 import { FlujoChart } from '@/components/dashboard/FlujoChart';
 import { formatCLP, formatDateCL } from '@/types/proyectos';
@@ -28,8 +28,8 @@ import { formatCLP, formatDateCL } from '@/types/proyectos';
 export const dynamic = 'force-dynamic';
 
 export default async function DashboardInicio() {
-  const session = await getSession();
-  const isAdmin = session?.rol === 'ADMIN';
+  const auth = await getCurrentUserAuth();
+  const isAdmin = Boolean(auth?.isAdmin || auth?.permisos.inicio.ver_finanzas);
 
   const result = await getDashboardStats(isAdmin);
 

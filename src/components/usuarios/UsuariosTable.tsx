@@ -11,10 +11,12 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
-import { Loader2, Trash2 } from 'lucide-react';
+import { Loader2, Trash2, IdCard } from 'lucide-react';
 import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
 import { deleteUsuario } from '@/actions/usuarios';
 import { UsuarioEditModal } from './UsuarioEditModal';
+import { UsuarioPermisosModal } from './UsuarioPermisosModal';
+import { getRoleMeta, UserPermissions } from '@/lib/permisos';
 import { toast } from 'sonner';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
@@ -36,6 +38,11 @@ export function UsuariosTable({ initialUsuarios }: { initialUsuarios: any[] }) {
 
   /** Sincroniza con el servidor silenciosamente después del cierre del modal */
   const handleSuccess = () => {
+    setTimeout(() => router.refresh(), 300);
+  };
+
+  const handlePermissionsSaved = (id: number, permisos: UserPermissions) => {
+    setUsuarios(prev => prev.map(u => u.id === id ? { ...u, permisos } : u));
     setTimeout(() => router.refresh(), 300);
   };
 
@@ -69,19 +76,27 @@ export function UsuariosTable({ initialUsuarios }: { initialUsuarios: any[] }) {
                     <div className="font-bold text-base text-zinc-900 leading-tight">{usuario.nombre}</div>
                     <div className="text-sm text-zinc-500">{usuario.email}</div>
                   </div>
-                  <div className="shrink-0 text-right">
-                    <span className={
-                      usuario.rol === 'ADMIN'
-                        ? 'inline-flex items-center rounded-md bg-zinc-900 px-2.5 py-0.5 text-xs font-semibold text-white shadow-sm dark:bg-zinc-50 dark:text-zinc-900'
-                        : 'inline-flex items-center rounded-md bg-blue-600 px-2.5 py-0.5 text-xs font-semibold text-white shadow-sm'
-                    }>
-                      {usuario.rol === 'ADMIN' ? 'Administrador' : 'Vendedor'}
-                    </span>
+                  <div className="shrink-0 text-right space-y-1">
+                    {(() => {
+                      const meta = getRoleMeta(usuario.rol);
+                      return (
+                        <span className={`inline-flex items-center rounded-md px-2.5 py-0.5 text-xs font-semibold shadow-sm ${meta.badgeClass}`}>
+                          {meta.label}
+                        </span>
+                      );
+                    })()}
+                    {usuario.personal_nombre && (
+                      <div className="text-[11px] text-zinc-500 flex items-center justify-end gap-1">
+                        <IdCard className="w-3 h-3" />
+                        <span>{usuario.personal_nombre}</span>
+                      </div>
+                    )}
                   </div>
                 </div>
                 
                 <div className="pt-4 border-t border-zinc-100 flex justify-end items-center">
                   <div className="flex items-center gap-1 bg-zinc-50 rounded-lg p-1 border border-zinc-100">
+                    <UsuarioPermisosModal usuario={usuario} onSaved={handlePermissionsSaved} />
                     <UsuarioEditModal
                       usuario={usuario}
                       onOptimisticUpdate={handleOptimisticUpdate}
@@ -118,26 +133,36 @@ export function UsuariosTable({ initialUsuarios }: { initialUsuarios: any[] }) {
             <TableHead>Nombre</TableHead>
             <TableHead>Email</TableHead>
             <TableHead>Rol</TableHead>
+            <TableHead>Personal Vinculado</TableHead>
             <TableHead className="text-right">Acciones</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {usuarios.length > 0 ? (
-            usuarios.map((usuario) => (
+            usuarios.map((usuario) => {
+              const meta = getRoleMeta(usuario.rol);
+              return (
               <TableRow key={usuario.id}>
                 <TableCell className="font-medium">{usuario.id}</TableCell>
                 <TableCell>{usuario.nombre}</TableCell>
                 <TableCell>{usuario.email}</TableCell>
                 <TableCell>
-                  <span className={
-                    usuario.rol === 'ADMIN'
-                      ? 'inline-flex items-center rounded-md bg-zinc-900 px-2.5 py-0.5 text-xs font-semibold text-white shadow-sm dark:bg-zinc-50 dark:text-zinc-900'
-                      : 'inline-flex items-center rounded-md bg-blue-600 px-2.5 py-0.5 text-xs font-semibold text-white shadow-sm'
-                  }>
-                    {usuario.rol === 'ADMIN' ? 'Administrador' : 'Vendedor'}
+                  <span className={`inline-flex items-center rounded-md px-2.5 py-0.5 text-xs font-semibold shadow-sm ${meta.badgeClass}`}>
+                    {meta.label}
                   </span>
                 </TableCell>
-                <TableCell className="text-right flex justify-end gap-2">
+                <TableCell>
+                  {usuario.personal_nombre ? (
+                    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                      <IdCard className="w-3 h-3" />
+                      {usuario.personal_nombre}
+                    </span>
+                  ) : (
+                    <span className="text-xs text-zinc-400">Sin vincular</span>
+                  )}
+                </TableCell>
+                <TableCell className="text-right flex justify-end gap-1">
+                  <UsuarioPermisosModal usuario={usuario} onSaved={handlePermissionsSaved} />
                   <UsuarioEditModal
                     usuario={usuario}
                     onOptimisticUpdate={handleOptimisticUpdate}
@@ -156,10 +181,11 @@ export function UsuariosTable({ initialUsuarios }: { initialUsuarios: any[] }) {
                   </Tooltip>
                 </TableCell>
               </TableRow>
-            ))
+              );
+            })
           ) : (
             <TableRow>
-              <TableCell colSpan={5} className="h-24 text-center text-muted-foreground">
+              <TableCell colSpan={6} className="h-24 text-center text-muted-foreground">
                 No hay usuarios registrados.
               </TableCell>
             </TableRow>

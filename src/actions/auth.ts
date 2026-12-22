@@ -4,6 +4,7 @@ import pool from '@/lib/db';
 import bcrypt from 'bcryptjs';
 import { cookies } from 'next/headers';
 import { SignJWT, jwtVerify } from 'jose';
+import { resolvePermissions, UserPermissions, UserRole } from '@/lib/permisos';
 
 const JWT_SECRET = new TextEncoder().encode(process.env.JWT_SECRET || 'remact-super-secret-key-2026');
 
@@ -84,5 +85,50 @@ export async function getSession() {
     return payload;
   } catch (err) {
     return null;
+  }
+}
+
+export interface CurrentUserAuth {
+  id: number;
+  nombre: string;
+  email: string;
+  rol: UserRole;
+  isAdmin: boolean;
+  permisos: UserPermissions;
+}
+
+export async function getCurrentUserAuth(): Promise<CurrentUserAuth | null> {
+  const session = await getSession();
+  if (!session?.id) return null;
+
+  const userId = Number(session.id);
+  const fallbackRol = (String(session.rol || 'EMPLEADO') as UserRole);
+
+  try {
+    const [rows] = await pool.query(
+      'SELECT id, nombre, email, rol, permisos, eliminado FROM usuarios WHERE id = ? LIMIT 1',
+      [userId]
+    );
+    const user = (rows as any[])[0];
+    if (!user || user.eliminado === 1) return null;
+
+    const rol = String(user.rol || fallbackRol) as UserRole;
+    return {
+      id: Number(user.id),
+      nombre: String(user.nombre || session.nombre || ''),
+      email: String(user.email || session.email || ''),
+      rol,
+      isAdmin: rol === 'ADMIN',
+      permisos: resolvePermissions(rol, user.permisos),
+    };
+  } catch {
+    return {
+      id: userId,
+      nombre: String(session.nombre || ''),
+      email: String(session.email || ''),
+      rol: fallbackRol,
+      isAdmin: fallbackRol === 'ADMIN',
+      permisos: resolvePermissions(fallbackRol),
+    };
   }
 }

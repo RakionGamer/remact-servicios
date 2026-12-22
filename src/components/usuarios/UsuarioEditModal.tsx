@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { updateUsuario } from '@/actions/usuarios';
+import { UserRole } from '@/lib/permisos';
 import { Loader2, Pencil } from 'lucide-react';
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
 
@@ -24,13 +25,13 @@ export function UsuarioEditModal({ usuario, onOptimisticUpdate, onRevert, onSucc
   // Inputs controlados
   const [nombreValue, setNombreValue] = useState(usuario.nombre || '');
   const [emailValue, setEmailValue] = useState(usuario.email || '');
-  const [rol, setRol] = useState(usuario.rol || 'ADMIN');
+  const [rol, setRol] = useState<UserRole>((usuario.rol || 'EMPLEADO') as UserRole);
 
   const handleOpen = () => {
     // Sincronizar estado local con los props al abrir
     setNombreValue(usuario.nombre || '');
     setEmailValue(usuario.email || '');
-    setRol(usuario.rol || 'ADMIN');
+    setRol((usuario.rol || 'EMPLEADO') as UserRole);
     setError('');
     setOpen(true);
   };
@@ -107,23 +108,25 @@ export function UsuarioEditModal({ usuario, onOptimisticUpdate, onRevert, onSucc
         <form onSubmit={handleSubmit} className="space-y-5">
           <div className="space-y-1.5">
             <label className="text-sm font-semibold text-zinc-800 dark:text-zinc-200">Rol de Acceso <span className="text-red-500">*</span></label>
-            <div className="grid grid-cols-2 gap-2 h-10">
-              <Button
-                type="button"
-                variant={rol === 'ADMIN' ? 'default' : 'outline'}
-                onClick={() => setRol('ADMIN')}
-                className="w-full h-full"
-              >
-                Administrador
-              </Button>
-              <Button
-                type="button"
-                variant={rol === 'VENDEDOR' ? 'default' : 'outline'}
-                onClick={() => setRol('VENDEDOR')}
-                className="w-full h-full"
-              >
-                Vendedor
-              </Button>
+            <div className="grid grid-cols-2 gap-2">
+              {(
+                [
+                  { value: 'ADMIN', label: 'Administrador' },
+                  { value: 'SUPERVISOR', label: 'Supervisor' },
+                  { value: 'VENDEDOR', label: 'Vendedor' },
+                  { value: 'EMPLEADO', label: 'Empleado' },
+                ] as { value: UserRole; label: string }[]
+              ).map((opt) => (
+                <Button
+                  key={opt.value}
+                  type="button"
+                  variant={rol === opt.value ? 'default' : 'outline'}
+                  onClick={() => setRol(opt.value)}
+                  className="w-full h-9 text-xs"
+                >
+                  {opt.label}
+                </Button>
+              ))}
             </div>
           </div>
 

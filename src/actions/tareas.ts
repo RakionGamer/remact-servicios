@@ -2,7 +2,7 @@
 
 import pool from '@/lib/db';
 import { revalidatePath } from 'next/cache';
-import { getSession } from '@/actions/auth';
+import { getCurrentUserAuth } from '@/actions/auth';
 import { Tarea, TareaPrioridad, TareaStatus } from '@/types/tareas';
 import { toInputDate } from '@/types/proyectos';
 
@@ -10,15 +10,26 @@ const VALID_STATUSES: TareaStatus[] = ['PENDIENTE', 'EN_CURSO', 'COMPLETADA', 'C
 const VALID_PRIORIDADES: TareaPrioridad[] = ['BAJA', 'MEDIA', 'ALTA'];
 
 async function getAuthContext() {
-  const session = await getSession();
-  if (!session) {
-    return { authenticated: false as const, session: null, isAdmin: false };
+  const auth = await getCurrentUserAuth();
+  if (!auth) {
+    return {
+      authenticated: false as const,
+      session: null,
+      isAdmin: false,
+      canCreate: false,
+      canEdit: false,
+      canDelete: false,
+      canChangeOthersStatus: false,
+    };
   }
-  const rol = String(session.rol || '');
   return {
-    authenticated: rol === 'ADMIN' || rol === 'VENDEDOR',
-    session,
-    isAdmin: rol === 'ADMIN',
+    authenticated: auth.isAdmin || auth.permisos.tareas.ver,
+    session: auth,
+    isAdmin: auth.isAdmin,
+    canCreate: auth.isAdmin || auth.permisos.tareas.crear,
+    canEdit: auth.isAdmin || auth.permisos.tareas.editar,
+    canDelete: auth.isAdmin || auth.permisos.tareas.eliminar,
+    canChangeOthersStatus: auth.isAdmin || auth.permisos.tareas.cambiar_estado_otros,
   };
 }
 
@@ -77,8 +88,8 @@ export async function createTarea(data: {
 }) {
   try {
     const auth = await getAuthContext();
-    if (!auth.authenticated || !auth.session) {
-      return { success: false, error: 'No autorizado' };
+    if (!auth.authenticated || !auth.session || !auth.canCreate) {
+      return { success: false, error: 'No tienes permiso para crear tareas' };
     }
 
     const titulo = (data.titulo || '').trim();
@@ -144,8 +155,8 @@ export async function updateTarea(
 ) {
   try {
     const auth = await getAuthContext();
-    if (!auth.authenticated) {
-      return { success: false, error: 'No autorizado' };
+    if (!auth.authenticated || !auth.canEdit) {
+      return { success: false, error: 'No tienes permiso para editar tareas' };
     }
 
     const titulo = (data.titulo || '').trim();
@@ -206,8 +217,20 @@ export async function updateTarea(
 export async function updateTareaStatus(id: number, status: TareaStatus) {
   try {
     const auth = await getAuthContext();
-    if (!auth.authenticated) return { success: false, error: 'No autorizado' };
+    if (!auth.authenticated || !auth.session) return { success: false, error: 'No autorizado' };
     if (!VALID_STATUSES.includes(status)) return { success: false, error: 'Estado inválido' };
+
+    if (!auth.canChangeOthersStatus) {
+      const [rows] = await pool.query('SELECT asignado_id FROM tareas WHERE id = ? LIMIT 1', [id]);
+      const tarea = (rows as any[])[0];
+      if (!tarea) return { success: false, error: 'Tarea no encontrada' };
+      if (Number(tarea.asignado_id) !== auth.session.id) {
+        return {
+          success: false,
+          error: 'No tienes permiso para cambiar el estatus de tareas asignadas a otros usuarios',
+        };
+      }
+    }
 
     await pool.query('UPDATE tareas SET status = ? WHERE id = ?', [status, id]);
     revalidatePath('/dashboard/tareas');
@@ -220,8 +243,8 @@ export async function updateTareaStatus(id: number, status: TareaStatus) {
 export async function deleteTarea(id: number) {
   try {
     const auth = await getAuthContext();
-    if (!auth.authenticated || !auth.isAdmin) {
-      return { success: false, error: 'Solo administradores pueden eliminar tareas' };
+    if (!auth.authenticated || !auth.canDelete) {
+      return { success: false, error: 'No tienes permiso para eliminar tareas' };
     }
 
     await pool.query('DELETE FROM tareas WHERE id = ?', [id]);

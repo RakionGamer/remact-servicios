@@ -2,18 +2,18 @@
 
 import pool from '@/lib/db';
 import { revalidatePath } from 'next/cache';
-import { getSession } from '@/actions/auth';
+import { getCurrentUserAuth } from '@/actions/auth';
 import { FlujoMovimiento, FlujoTipoMovimiento } from '@/types/flujo';
 import { toInputDate } from '@/types/proyectos';
 
 const VALID_MOVIMIENTOS: FlujoTipoMovimiento[] = ['INGRESO', 'EGRESO'];
 
 async function getAdminContext() {
-  const session = await getSession();
-  if (!session || session.rol !== 'ADMIN') {
+  const auth = await getCurrentUserAuth();
+  if (!auth || (!auth.isAdmin && !auth.permisos.flujo.ver)) {
     return { authorized: false as const, session: null };
   }
-  return { authorized: true as const, session };
+  return { authorized: true as const, session: auth };
 }
 
 export async function getFlujoMovimientos() {

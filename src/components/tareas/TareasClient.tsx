@@ -65,6 +65,10 @@ interface TareasClientProps {
   isAdmin: boolean;
   currentUserId: number;
   usuarios: SimpleUsuario[];
+  canCreate?: boolean;
+  canEdit?: boolean;
+  canDelete?: boolean;
+  canChangeOthersStatus?: boolean;
 }
 
 const KANBAN_COLUMN_STYLES: Record<
@@ -128,6 +132,10 @@ export function TareasClient({
   isAdmin,
   currentUserId,
   usuarios,
+  canCreate = true,
+  canEdit = true,
+  canDelete = isAdmin,
+  canChangeOthersStatus = true,
 }: TareasClientProps) {
   const router = useRouter();
   const [tareas, setTareas] = useState<Tarea[]>(initialTareas);
@@ -304,9 +312,16 @@ export function TareasClient({
     setDateRange(undefined);
   };
 
+  const canChangeStatusFor = (t: Tarea) =>
+    canChangeOthersStatus || Number(t.asignado_id) === currentUserId;
+
   const handleStatusChange = async (id: number, nextStatus: TareaStatus) => {
     const current = tareas.find((t) => t.id === id);
     if (!current || current.status === nextStatus) return;
+    if (!canChangeStatusFor(current)) {
+      toast.error('Solo puedes cambiar el estatus de tus tareas asignadas');
+      return;
+    }
 
     const prev = tareas;
     setTareas((curr) => curr.map((t) => (t.id === id ? { ...t, status: nextStatus } : t)));
@@ -396,18 +411,20 @@ export function TareasClient({
             </button>
           </div>
 
-          <Button
-            type="button"
-            size="sm"
-            onClick={() => {
-              setEditingTarea(null);
-              setFormOpen(true);
-            }}
-            className="bg-zinc-900 hover:bg-zinc-800 text-white shadow-sm font-medium h-9 px-3.5 shrink-0"
-          >
-            <Plus className="w-4 h-4 mr-1.5" />
-            Nueva Tarea
-          </Button>
+          {canCreate && (
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => {
+                setEditingTarea(null);
+                setFormOpen(true);
+              }}
+              className="bg-zinc-900 hover:bg-zinc-800 text-white shadow-sm font-medium h-9 px-3.5 shrink-0"
+            >
+              <Plus className="w-4 h-4 mr-1.5" />
+              Nueva Tarea
+            </Button>
+          )}
         </div>
       </div>
 
@@ -693,6 +710,7 @@ export function TareasClient({
                           <div className="flex items-center justify-between gap-1.5 pt-1">
                             <Select
                               value={t.status}
+                              disabled={!canChangeStatusFor(t)}
                               onValueChange={(val) =>
                                 handleStatusChange(t.id, val as TareaStatus)
                               }
@@ -718,20 +736,22 @@ export function TareasClient({
                               </SelectContent>
                             </Select>
 
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-7 w-7 text-zinc-500 hover:text-zinc-900 shrink-0"
-                              onClick={() => {
-                                setEditingTarea(t);
-                                setFormOpen(true);
-                              }}
-                              title="Editar tarea"
-                            >
-                              <Pencil className="w-3.5 h-3.5" />
-                            </Button>
+                            {canEdit && (
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-7 w-7 text-zinc-500 hover:text-zinc-900 shrink-0"
+                                onClick={() => {
+                                  setEditingTarea(t);
+                                  setFormOpen(true);
+                                }}
+                                title="Editar tarea"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                              </Button>
+                            )}
 
-                            {isAdmin && (
+                            {canDelete && (
                               <Button
                                 variant="ghost"
                                 size="icon"
@@ -814,6 +834,7 @@ export function TareasClient({
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-zinc-100">
                     <Select
                       value={t.status}
+                      disabled={!canChangeStatusFor(t)}
                       onValueChange={(val) => handleStatusChange(t.id, val as TareaStatus)}
                     >
                       <SelectTrigger className="h-8 text-xs bg-white w-[150px]">
@@ -832,19 +853,21 @@ export function TareasClient({
                     </Select>
 
                     <div className="flex items-center gap-1.5 ml-auto">
-                      <Button
-                        variant="outline"
-                        size="icon"
-                        className="h-8 w-8 bg-white text-zinc-600 hover:text-zinc-900"
-                        onClick={() => {
-                          setEditingTarea(t);
-                          setFormOpen(true);
-                        }}
-                        title="Editar tarea"
-                      >
-                        <Pencil className="w-3.5 h-3.5" />
-                      </Button>
-                      {isAdmin && (
+                      {canEdit && (
+                        <Button
+                          variant="outline"
+                          size="icon"
+                          className="h-8 w-8 bg-white text-zinc-600 hover:text-zinc-900"
+                          onClick={() => {
+                            setEditingTarea(t);
+                            setFormOpen(true);
+                          }}
+                          title="Editar tarea"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </Button>
+                      )}
+                      {canDelete && (
                         <Button
                           variant="outline"
                           size="icon"
@@ -952,6 +975,7 @@ export function TareasClient({
                       <TableCell className="align-middle py-3.5">
                         <Select
                           value={t.status}
+                          disabled={!canChangeStatusFor(t)}
                           onValueChange={(val) =>
                             handleStatusChange(t.id, val as TareaStatus)
                           }
@@ -974,19 +998,21 @@ export function TareasClient({
 
                       <TableCell className="align-middle py-3.5 text-right">
                         <div className="inline-flex items-center gap-1">
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-8 w-8 text-zinc-500 hover:text-zinc-900"
-                            onClick={() => {
-                              setEditingTarea(t);
-                              setFormOpen(true);
-                            }}
-                            title="Editar tarea"
-                          >
-                            <Pencil className="w-4 h-4" />
-                          </Button>
-                          {isAdmin && (
+                          {canEdit && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8 text-zinc-500 hover:text-zinc-900"
+                              onClick={() => {
+                                setEditingTarea(t);
+                                setFormOpen(true);
+                              }}
+                              title="Editar tarea"
+                            >
+                              <Pencil className="w-4 h-4" />
+                            </Button>
+                          )}
+                          {canDelete && (
                             <Button
                               variant="ghost"
                               size="icon"
