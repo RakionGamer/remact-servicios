@@ -211,7 +211,7 @@ export function ProyectoFacturaModal({
             )}
 
             <div className="grid sm:grid-cols-2 gap-3.5">
-              <div className="space-y-1">
+              <div className="space-y-1 min-w-0">
                 <label className="text-xs font-semibold text-zinc-700">
                   N° Factura (opcional)
                 </label>
@@ -222,7 +222,7 @@ export function ProyectoFacturaModal({
                 />
               </div>
 
-              <div className="space-y-1">
+              <div className="space-y-1 min-w-0">
                 <label className="text-xs font-semibold text-zinc-700">Fecha emisión</label>
                 <DatePickerField
                   value={fechaEmision}

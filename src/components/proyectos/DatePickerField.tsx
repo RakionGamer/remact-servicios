@@ -38,14 +38,14 @@ export function DatePickerField({
   const selectedDate = parseIsoToLocalDate(value);
 
   return (
-    <div className="flex items-center gap-1">
+    <div className="flex items-center gap-1 w-full min-w-0">
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <Button
             type="button"
             variant="outline"
             className={cn(
-              'w-full justify-start text-left font-normal bg-white h-9 px-3',
+              'flex-1 min-w-0 justify-start text-left font-normal bg-white h-9 px-3',
               !selectedDate && 'text-muted-foreground'
             )}
           >
