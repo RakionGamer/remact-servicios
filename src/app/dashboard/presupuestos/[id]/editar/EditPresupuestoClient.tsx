@@ -176,28 +176,57 @@ export default function EditPresupuestoClient({ initialData, userRole }: { initi
       }))
     };
 
-    const res = await updatePresupuesto(initialData.id, data);
-    if (res.success) {
-      toast.success('Presupuesto guardado correctamente');
-      
-      queryClient.invalidateQueries({ queryKey: ['presupuesto', initialData.id] });
+    try {
+      const res = await updatePresupuesto(initialData.id, data);
+      if (res.success) {
+        toast.success('Presupuesto guardado correctamente');
 
-      const socket = ClientIO(process.env.NEXT_PUBLIC_SITE_URL || undefined, {
-        path: '/api/socket/io',
-        addTrailingSlash: false,
-        transports: ['websocket'],
-      });
-      socket.on('connect', () => {
-        socket.emit('presupuesto-updated', { roomId: `presupuesto-${initialData.id}`, action: 'details_updated' });
-        setTimeout(() => {
-          socket.disconnect();
+        queryClient.invalidateQueries({ queryKey: ['presupuesto', initialData.id] });
+
+        let navigated = false;
+        const finishNavigation = (socket?: ReturnType<typeof ClientIO>) => {
+          if (navigated) return;
+          navigated = true;
+          try {
+            socket?.disconnect();
+          } catch {}
           router.push(`/dashboard/presupuestos/${initialData.id}`);
           router.refresh();
-        }, 100);
-      });
-    } else {
-      toast.error(res.error || 'Error al actualizar el presupuesto');
-      setError(res.error || 'Error al actualizar el presupuesto');
+        };
+
+        try {
+          const socket = ClientIO(process.env.NEXT_PUBLIC_SITE_URL || undefined, {
+            path: '/api/socket/io',
+            addTrailingSlash: false,
+            transports: ['websocket'],
+          });
+          const fallbackTimer = setTimeout(() => finishNavigation(socket), 400);
+
+          socket.on('connect', () => {
+            socket.emit('presupuesto-updated', {
+              roomId: `presupuesto-${initialData.id}`,
+              action: 'details_updated',
+            });
+            clearTimeout(fallbackTimer);
+            setTimeout(() => finishNavigation(socket), 100);
+          });
+
+          socket.on('connect_error', () => {
+            clearTimeout(fallbackTimer);
+            finishNavigation(socket);
+          });
+        } catch {
+          finishNavigation();
+        }
+      } else {
+        toast.error(res.error || 'Error al actualizar el presupuesto');
+        setError(res.error || 'Error al actualizar el presupuesto');
+        setLoading(false);
+      }
+    } catch (err: any) {
+      const msg = err?.message || 'Error al actualizar el presupuesto';
+      toast.error(msg);
+      setError(msg);
       setLoading(false);
     }
   };
