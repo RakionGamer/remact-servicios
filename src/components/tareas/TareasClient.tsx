@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef, useDeferredValue } from 'react';
 import { useRouter } from 'next/navigation';
 import { io as ClientIO, Socket } from 'socket.io-client';
 import { DateRange } from 'react-day-picker';
@@ -137,6 +137,7 @@ export function TareasClient({
 
   // Filtros
   const [searchQuery, setSearchQuery] = useState('');
+  const deferredSearch = useDeferredValue(searchQuery);
   const [statusFilter, setStatusFilter] = useState<'ALL' | TareaStatus>('ALL');
   const [asignadoFilter, setAsignadoFilter] = useState<string>('ALL');
   const [dateRange, setDateRange] = useState<DateRange | undefined>(undefined);
@@ -242,7 +243,7 @@ export function TareasClient({
   }, [usuarios, tareas]);
 
   const filteredTareas = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const q = deferredSearch.trim().toLowerCase();
     return tareas.filter((t) => {
       if (statusFilter !== 'ALL' && t.status !== statusFilter) return false;
 
@@ -275,7 +276,7 @@ export function TareasClient({
         (t.asignado_nombre || '').toLowerCase().includes(q)
       );
     });
-  }, [tareas, searchQuery, statusFilter, asignadoFilter, dateRange, currentUserId]);
+  }, [tareas, deferredSearch, statusFilter, asignadoFilter, dateRange, currentUserId]);
 
   const groupedByStatus = useMemo(() => {
     const groups: Record<TareaStatus, Tarea[]> = {

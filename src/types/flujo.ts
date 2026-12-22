@@ -27,6 +27,10 @@ export interface FlujoMovimiento {
   detalle: string;
   fecha: string;
   destacado: boolean;
+  numero_movimiento?: string | null;
+  numero_documento?: string | null;
+  sucursal?: string | null;
+  saldo_cartola?: number | null;
   creado_por: number | null;
   created_at?: string;
 }

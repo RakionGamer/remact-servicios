@@ -26,7 +26,7 @@ export async function getFlujoMovimientos() {
     const [rows] = await pool.query(`
       SELECT *
       FROM flujo_movimientos
-      ORDER BY fecha DESC, id DESC
+      ORDER BY fecha DESC, (numero_movimiento IS NULL) ASC, numero_movimiento DESC, id DESC
     `);
 
     const data: FlujoMovimiento[] = (rows as any[]).map((r) => ({
@@ -39,6 +39,10 @@ export async function getFlujoMovimientos() {
       detalle: String(r.detalle || ''),
       fecha: toInputDate(r.fecha),
       destacado: Boolean(r.destacado),
+      numero_movimiento: r.numero_movimiento ? String(r.numero_movimiento) : null,
+      numero_documento: r.numero_documento ? String(r.numero_documento) : null,
+      sucursal: r.sucursal ? String(r.sucursal) : null,
+      saldo_cartola: r.saldo_cartola !== null && r.saldo_cartola !== undefined ? Number(r.saldo_cartola) : null,
       creado_por: r.creado_por ? Number(r.creado_por) : null,
       created_at: r.created_at ? new Date(r.created_at).toISOString() : undefined,
     }));

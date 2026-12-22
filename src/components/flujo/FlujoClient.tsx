@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { io as ClientIO, Socket } from 'socket.io-client';
 import { DateRange } from 'react-day-picker';
@@ -47,6 +47,8 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   Banknote,
+  ChevronLeft,
+  ChevronRight,
   Download,
   Landmark,
   Loader2,
@@ -56,6 +58,7 @@ import {
   Search,
   Star,
   Trash2,
+  Upload,
   Wallet,
   X,
 } from 'lucide-react';
@@ -63,6 +66,44 @@ import { toast } from 'sonner';
 
 interface FlujoClientProps {
   initialMovimientos: FlujoMovimiento[];
+}
+
+function FlujoSearchInput({
+  value,
+  onDebouncedChange,
+}: {
+  value: string;
+  onDebouncedChange: (next: string) => void;
+}) {
+  const [localValue, setLocalValue] = useState(value);
+  const [, startTransition] = useTransition();
+
+  useEffect(() => {
+    setLocalValue(value);
+  }, [value]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if (localValue !== value) {
+        startTransition(() => {
+          onDebouncedChange(localValue);
+        });
+      }
+    }, 180);
+    return () => clearTimeout(timer);
+  }, [localValue, value, onDebouncedChange]);
+
+  return (
+    <div className="relative flex-1 min-w-0">
+      <Search className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
+      <Input
+        value={localValue}
+        onChange={(e) => setLocalValue(e.target.value)}
+        placeholder="Buscar por detalle, N° movimiento o banco..."
+        className="pl-9 bg-white h-9"
+      />
+    </div>
+  );
 }
 
 function toLocalDateMidnight(isoDate: string): Date | null {
@@ -100,6 +141,8 @@ export function FlujoClient({ initialMovimientos }: FlujoClientProps) {
   const [bancoFilter, setBancoFilter] = useState<string>('ALL');
   const [tipoFilter, setTipoFilter] = useState<'ALL' | FlujoTipoMovimiento>('ALL');
   const [dateRange, setDateRange] = useState<DateRange | undefined>(undefined);
+  const [pageSize, setPageSize] = useState<number>(50);
+  const [currentPage, setCurrentPage] = useState<number>(1);
 
   // Modales y acciones
   const [formOpen, setFormOpen] = useState(false);
@@ -107,7 +150,11 @@ export function FlujoClient({ initialMovimientos }: FlujoClientProps) {
   const [deleteTarget, setDeleteTarget] = useState<FlujoMovimiento | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [importModalOpen, setImportModalOpen] = useState(false);
+  const [isDraggingFile, setIsDraggingFile] = useState(false);
 
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const socketRef = useRef<Socket | null>(null);
 
   useEffect(() => {
@@ -170,6 +217,31 @@ export function FlujoClient({ initialMovimientos }: FlujoClientProps) {
     return { total, santander, efectivo };
   }, [movimientos]);
 
+  // Saldo anterior y saldo nuevo por movimiento (calculado cronológicamente por cuenta)
+  const balanceById = useMemo(() => {
+    const sorted = [...movimientos].sort((a, b) => {
+      if (a.fecha !== b.fecha) return a.fecha.localeCompare(b.fecha);
+      if (a.numero_movimiento && b.numero_movimiento) {
+        return a.numero_movimiento.localeCompare(b.numero_movimiento);
+      }
+      return a.id - b.id;
+    });
+
+    const runningByBank: Record<string, number> = {};
+    const map = new Map<number, { anterior: number; nuevo: number }>();
+
+    for (const m of sorted) {
+      const bank = (m.banco || 'SANTANDER').toUpperCase();
+      const anterior = runningByBank[bank] ?? 0;
+      const delta = m.movimiento === 'INGRESO' ? m.monto : -m.monto;
+      const nuevo = anterior + delta;
+      runningByBank[bank] = nuevo;
+      map.set(m.id, { anterior, nuevo });
+    }
+
+    return map;
+  }, [movimientos]);
+
   const filteredMovimientos = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return movimientos.filter((m) => {
@@ -180,7 +252,9 @@ export function FlujoClient({ initialMovimientos }: FlujoClientProps) {
       if (!q) return true;
       return (
         m.detalle.toLowerCase().includes(q) ||
-        m.banco.toLowerCase().includes(q)
+        m.banco.toLowerCase().includes(q) ||
+        (m.numero_movimiento || '').toLowerCase().includes(q) ||
+        (m.sucursal || '').toLowerCase().includes(q)
       );
     });
   }, [movimientos, searchQuery, bancoFilter, tipoFilter, dateRange]);
@@ -199,6 +273,20 @@ export function FlujoClient({ initialMovimientos }: FlujoClientProps) {
       neto: ingresos - egresos,
     };
   }, [filteredMovimientos]);
+
+  const totalItems = filteredMovimientos.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
+  const startIndex = (safePage - 1) * pageSize;
+  const endIndex = Math.min(startIndex + pageSize, totalItems);
+  const paginatedMovimientos = useMemo(
+    () => filteredMovimientos.slice(startIndex, endIndex),
+    [filteredMovimientos, startIndex, endIndex]
+  );
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, bancoFilter, tipoFilter, dateRange, pageSize]);
 
   const hasActiveFilters =
     Boolean(searchQuery.trim()) ||
@@ -289,8 +377,100 @@ export function FlujoClient({ initialMovimientos }: FlujoClientProps) {
     }
   };
 
+  const importCartolaFile = async (file: File) => {
+    const lowerName = file.name.toLowerCase();
+    if (!lowerName.endsWith('.xlsx') && !lowerName.endsWith('.xls')) {
+      toast.error('Formato no soportado. Sube la cartola en formato .xlsx o .xls');
+      return;
+    }
+
+    try {
+      setImporting(true);
+      const formData = new FormData();
+      formData.append('file', file);
+
+      const res = await fetch('/api/flujo/import', {
+        method: 'POST',
+        body: formData,
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error || 'No se pudo importar la cartola');
+        return;
+      }
+
+      if (data.insertados > 0) {
+        toast.success(
+          `Cartola importada: ${data.insertados} nuevo(s)${
+            data.duplicados > 0 ? `, ${data.duplicados} omitido(s) por N° Movimiento` : ''
+          }`
+        );
+      } else {
+        toast.info(
+          `Sin movimientos nuevos (${data.duplicados} ya estaban registrados)`
+        );
+      }
+
+      setImportModalOpen(false);
+      emitUpdate();
+      router.refresh();
+    } catch {
+      toast.error('Error de red al importar la cartola');
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  const handleImportCartola = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    await importCartolaFile(file);
+  };
+
+  const handlePageDragOver = (e: React.DragEvent<HTMLDivElement>) => {
+    if (!e.dataTransfer?.types?.includes('Files')) return;
+    e.preventDefault();
+    if (!isDraggingFile) setIsDraggingFile(true);
+  };
+
+  const handlePageDragLeave = (e: React.DragEvent<HTMLDivElement>) => {
+    if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+      setIsDraggingFile(false);
+    }
+  };
+
+  const handlePageDrop = async (e: React.DragEvent<HTMLDivElement>) => {
+    if (!e.dataTransfer?.types?.includes('Files')) return;
+    e.preventDefault();
+    setIsDraggingFile(false);
+    const file = e.dataTransfer.files?.[0];
+    if (file) {
+      await importCartolaFile(file);
+    }
+  };
+
   return (
-    <div className="w-full max-w-full space-y-5">
+    <div
+      className="relative w-full max-w-full space-y-5"
+      onDragOver={handlePageDragOver}
+      onDragLeave={handlePageDragLeave}
+      onDrop={handlePageDrop}
+    >
+      {isDraggingFile && (
+        <div className="fixed inset-0 z-50 bg-zinc-900/40 backdrop-blur-[1px] flex items-center justify-center p-6 pointer-events-none">
+          <div className="bg-white border-2 border-dashed border-zinc-900 rounded-2xl px-10 py-8 text-center shadow-xl space-y-2 max-w-md">
+            <Upload className="w-10 h-10 text-zinc-900 mx-auto" />
+            <p className="text-base font-bold text-zinc-900">
+              Suelta la cartola aquí para importar
+            </p>
+            <p className="text-xs text-zinc-500">
+              Formato soportado: .xlsx / .xls (los movimientos repetidos por N° Movimiento se omitirán automáticamente)
+            </p>
+          </div>
+        </div>
+      )}
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
@@ -300,7 +480,30 @@ export function FlujoClient({ initialMovimientos }: FlujoClientProps) {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".xlsx,.xls"
+            className="hidden"
+            onChange={handleImportCartola}
+          />
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setImportModalOpen(true)}
+            disabled={importing}
+            className="bg-white h-9 px-3 text-zinc-700"
+          >
+            {importing ? (
+              <Loader2 className="w-4 h-4 mr-1.5 animate-spin" />
+            ) : (
+              <Upload className="w-4 h-4 mr-1.5" />
+            )}
+            Importar Cartola
+          </Button>
+
           <Button
             type="button"
             variant="outline"
@@ -408,15 +611,10 @@ export function FlujoClient({ initialMovimientos }: FlujoClientProps) {
       {/* Panel de Filtros */}
       <div className="rounded-xl border border-zinc-200 bg-white p-3.5 space-y-3">
         <div className="flex flex-col lg:flex-row lg:items-center gap-2.5">
-          <div className="relative flex-1 min-w-0">
-            <Search className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <Input
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Buscar por detalle o banco..."
-              className="pl-9 bg-white h-9"
-            />
-          </div>
+          <FlujoSearchInput
+            value={searchQuery}
+            onDebouncedChange={setSearchQuery}
+          />
 
           <div className="inline-flex items-center rounded-md border border-zinc-200 bg-white p-0.5 h-9 shrink-0">
             <button
@@ -461,7 +659,7 @@ export function FlujoClient({ initialMovimientos }: FlujoClientProps) {
                   : 'text-zinc-700 hover:bg-zinc-100'
               }`}
             >
-              Ingresos
+              Abonos
             </button>
             <button
               type="button"
@@ -474,7 +672,7 @@ export function FlujoClient({ initialMovimientos }: FlujoClientProps) {
                   : 'text-zinc-700 hover:bg-zinc-100'
               }`}
             >
-              Egresos
+              Cargos
             </button>
           </div>
 
@@ -526,7 +724,7 @@ export function FlujoClient({ initialMovimientos }: FlujoClientProps) {
         <>
           {/* Vista Móvil */}
           <div className="lg:hidden bg-white border border-zinc-200 rounded-xl divide-y divide-zinc-200 overflow-hidden">
-            {filteredMovimientos.map((m) => (
+            {paginatedMovimientos.map((m) => (
               <div
                 key={m.id}
                 className={`p-4 space-y-2.5 ${
@@ -608,30 +806,34 @@ export function FlujoClient({ initialMovimientos }: FlujoClientProps) {
             <Table className="table-fixed w-full">
               <TableHeader className="bg-zinc-50/90 border-b border-zinc-200">
                 <TableRow className="hover:bg-transparent">
-                  <TableHead className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 w-[12%]">
+                  <TableHead className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 w-[10%]">
                     Fecha
                   </TableHead>
-                  <TableHead className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 w-[35%]">
+                  <TableHead className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 w-[33%]">
                     Detalle
                   </TableHead>
-                  <TableHead className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 w-[14%]">
+                  <TableHead className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 w-[12%]">
                     Cuenta
                   </TableHead>
-                  <TableHead className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 w-[13%]">
-                    Movimiento
-                  </TableHead>
-                  <TableHead className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 text-right w-[15%]">
-                    Monto
+                  <TableHead className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 text-right w-[11%]">
+                    Cargo
                   </TableHead>
                   <TableHead className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 text-right w-[11%]">
+                    Abono
+                  </TableHead>
+                  <TableHead className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 text-right w-[13%]">
+                    Saldo
+                  </TableHead>
+                  <TableHead className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 text-right w-[10%]">
                     Acciones
                   </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody className="divide-y divide-zinc-100">
-                {filteredMovimientos.map((m) => {
+                {paginatedMovimientos.map((m) => {
                   const isIngreso = m.movimiento === 'INGRESO';
                   const isSantander = m.banco === 'SANTANDER';
+                  const bal = balanceById.get(m.id);
                   return (
                     <TableRow
                       key={m.id}
@@ -646,10 +848,16 @@ export function FlujoClient({ initialMovimientos }: FlujoClientProps) {
                       </TableCell>
 
                       <TableCell
-                        className="px-4 py-3.5 align-middle text-sm font-medium text-zinc-900 truncate"
+                        className="px-4 py-3.5 align-middle text-sm font-medium text-zinc-900"
                         title={m.detalle}
                       >
-                        {m.detalle}
+                        <div className="truncate">{m.detalle}</div>
+                        {m.numero_movimiento && (
+                          <div className="text-[11px] font-normal text-zinc-400 tabular-nums truncate">
+                            N° Mov: {m.numero_movimiento}
+                            {m.sucursal ? ` · ${m.sucursal}` : ''}
+                          </div>
+                        )}
                       </TableCell>
 
                       <TableCell className="px-4 py-3.5 align-middle text-sm font-medium text-zinc-900 whitespace-nowrap">
@@ -673,25 +881,35 @@ export function FlujoClient({ initialMovimientos }: FlujoClientProps) {
                         </div>
                       </TableCell>
 
-                      <TableCell className="px-4 py-3.5 align-middle">
-                        <span
-                          className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold border ${
-                            isIngreso
-                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                              : 'bg-rose-50 text-rose-700 border-rose-200'
-                          }`}
-                        >
-                          {isIngreso ? 'Ingreso' : 'Egreso'}
-                        </span>
+                      <TableCell className="px-4 py-3.5 align-middle text-right text-sm font-bold tabular-nums whitespace-nowrap">
+                        {!isIngreso ? (
+                          <span className="text-rose-600">-{formatCLP(m.monto)}</span>
+                        ) : (
+                          <span className="text-zinc-300 font-normal">—</span>
+                        )}
                       </TableCell>
 
-                      <TableCell
-                        className={`px-4 py-3.5 align-middle text-right text-sm font-bold tabular-nums whitespace-nowrap ${
-                          isIngreso ? 'text-emerald-700' : 'text-rose-600'
-                        }`}
-                      >
-                        {isIngreso ? '+' : '-'}
-                        {formatCLP(m.monto)}
+                      <TableCell className="px-4 py-3.5 align-middle text-right text-sm font-bold tabular-nums whitespace-nowrap">
+                        {isIngreso ? (
+                          <span className="text-emerald-700">+{formatCLP(m.monto)}</span>
+                        ) : (
+                          <span className="text-zinc-300 font-normal">—</span>
+                        )}
+                      </TableCell>
+
+                      <TableCell className="px-4 py-3.5 align-middle text-right tabular-nums whitespace-nowrap">
+                        {bal ? (
+                          <div>
+                            <div className="text-sm font-semibold text-zinc-900">
+                              {formatCLP(bal.nuevo)}
+                            </div>
+                            <div className="text-[11px] text-zinc-400">
+                              Ant: {formatCLP(bal.anterior)}
+                            </div>
+                          </div>
+                        ) : (
+                          <span className="text-zinc-400 text-sm">—</span>
+                        )}
                       </TableCell>
 
                       <TableCell className="px-4 py-3.5 align-middle text-right">
@@ -742,7 +960,8 @@ export function FlujoClient({ initialMovimientos }: FlujoClientProps) {
 
             <div className="px-4 py-2.5 bg-zinc-50/80 border-t border-zinc-200 flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-600">
               <span>
-                <strong>{filteredMovimientos.length}</strong> movimiento(s) en vista
+                Mostrando <strong>{startIndex + 1}–{endIndex}</strong> de{' '}
+                <strong>{totalItems}</strong> movimiento(s)
               </span>
               <div className="flex items-center gap-4 tabular-nums">
                 <span className="text-emerald-700 font-semibold">
@@ -754,6 +973,60 @@ export function FlujoClient({ initialMovimientos }: FlujoClientProps) {
                 <span className="font-bold text-zinc-900">
                   Neto: {formatCLP(resumenFiltrado.neto)}
                 </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Paginación y tamaño de página */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-zinc-200 bg-white px-4 py-2.5 text-xs">
+            <div className="flex items-center gap-2">
+              <span className="text-zinc-500 font-medium">Mostrar:</span>
+              <div className="inline-flex items-center rounded-md border border-zinc-200 bg-zinc-50/60 p-0.5">
+                {[20, 50, 100, 250].map((size) => (
+                  <button
+                    key={size}
+                    type="button"
+                    onClick={() => setPageSize(size)}
+                    className={`px-2.5 h-7 rounded-sm text-xs font-semibold tabular-nums transition-colors ${
+                      pageSize === size
+                        ? 'bg-zinc-900 text-white'
+                        : 'text-zinc-700 hover:bg-zinc-100'
+                    }`}
+                  >
+                    {size}
+                  </button>
+                ))}
+              </div>
+              <span className="text-zinc-500 hidden sm:inline">por página</span>
+            </div>
+
+            <div className="flex items-center justify-between sm:justify-end gap-2">
+              <span className="text-zinc-600 tabular-nums">
+                Página <strong>{safePage}</strong> de <strong>{totalPages}</strong>
+              </span>
+              <div className="inline-flex items-center gap-1">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                  disabled={safePage <= 1}
+                  className="h-8 px-2.5 bg-white text-xs"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5 mr-1" />
+                  Anterior
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                  disabled={safePage >= totalPages}
+                  className="h-8 px-2.5 bg-white text-xs"
+                >
+                  Siguiente
+                  <ChevronRight className="w-3.5 h-3.5 ml-1" />
+                </Button>
               </div>
             </div>
           </div>
@@ -774,6 +1047,67 @@ export function FlujoClient({ initialMovimientos }: FlujoClientProps) {
           router.refresh();
         }}
       />
+
+      {/* Modal Importar Cartola (Drag & Drop) */}
+      <Dialog
+        open={importModalOpen}
+        onOpenChange={(o) => !importing && setImportModalOpen(o)}
+      >
+        <DialogContent className="sm:max-w-md bg-white">
+          <DialogHeader>
+            <DialogTitle>Importar cartola bancaria</DialogTitle>
+            <DialogDescription>
+              Sube el Excel de movimientos de Santander. Se omitirán automáticamente los movimientos ya registrados por su N° de Movimiento.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={async (e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              const file = e.dataTransfer.files?.[0];
+              if (file) await importCartolaFile(file);
+            }}
+            onClick={() => !importing && fileInputRef.current?.click()}
+            className={`mt-2 border-2 border-dashed rounded-xl p-8 text-center cursor-pointer transition-colors ${
+              importing
+                ? 'border-zinc-200 bg-zinc-50 cursor-wait'
+                : 'border-zinc-300 hover:border-zinc-900 hover:bg-zinc-50/70'
+            }`}
+          >
+            {importing ? (
+              <div className="space-y-2">
+                <Loader2 className="w-8 h-8 mx-auto animate-spin text-zinc-700" />
+                <p className="text-sm font-medium text-zinc-700">
+                  Procesando cartola...
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <Upload className="w-8 h-8 mx-auto text-zinc-500" />
+                <p className="text-sm font-semibold text-zinc-900">
+                  Arrastra tu archivo .xlsx aquí
+                </p>
+                <p className="text-xs text-zinc-500">
+                  o haz clic para seleccionarlo desde tu equipo
+                </p>
+              </div>
+            )}
+          </div>
+
+          <DialogFooter className="flex flex-row justify-end mt-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setImportModalOpen(false)}
+              disabled={importing}
+            >
+              Cerrar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Modal Confirmar Eliminación */}
       <Dialog

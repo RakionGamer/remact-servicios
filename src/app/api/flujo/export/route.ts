@@ -47,7 +47,7 @@ export async function GET(request: NextRequest) {
     `SELECT banco, monto, movimiento, detalle, fecha, destacado
      FROM flujo_movimientos
      ${whereClause}
-     ORDER BY fecha DESC, id DESC`,
+     ORDER BY fecha DESC, (numero_movimiento IS NULL) ASC, numero_movimiento DESC, id DESC`,
     params
   );
 

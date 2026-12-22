@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef, useDeferredValue } from 'react';
 import { useRouter } from 'next/navigation';
 import { io as ClientIO, Socket } from 'socket.io-client';
 import { DateRange } from 'react-day-picker';
@@ -104,6 +104,7 @@ export function CheckoutClient({
 
   // Filtros
   const [searchQuery, setSearchQuery] = useState('');
+  const deferredSearch = useDeferredValue(searchQuery);
   const [statusFilter, setStatusFilter] = useState<'ALL' | CheckoutStatus>('ALL');
   const [personaFilter, setPersonaFilter] = useState<string>('ALL');
   const [candadoFilter, setCandadoFilter] = useState<'ALL' | 'SI' | 'NO'>('ALL');
@@ -193,7 +194,7 @@ export function CheckoutClient({
   }, [usuarios, visitas]);
 
   const filteredVisitas = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const q = deferredSearch.trim().toLowerCase();
     return visitas.filter((v) => {
       if (statusFilter !== 'ALL' && v.status !== statusFilter) return false;
       if (personaFilter === 'MINE') {
@@ -225,7 +226,7 @@ export function CheckoutClient({
         (v.notas || '').toLowerCase().includes(q)
       );
     });
-  }, [visitas, searchQuery, statusFilter, personaFilter, candadoFilter, dateRange, currentUserId]);
+  }, [visitas, deferredSearch, statusFilter, personaFilter, candadoFilter, dateRange, currentUserId]);
 
   const hasActiveFilters =
     Boolean(searchQuery.trim()) ||
