@@ -14,3 +14,21 @@ export function formatRUT(rut: string) {
   const formatBody = body.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
   return `${formatBody}-${dv}`;
 }
+
+export function getAssignableUsers<T extends { nombre: string; rol: string }>(
+  usuarios: T[]
+): T[] {
+  return usuarios
+    .filter(
+      (u) =>
+        (u.rol === 'ADMIN' || u.rol === 'VENDEDOR') &&
+        !u.nombre.toLowerCase().includes('ricardo valera')
+    )
+    .sort((a, b) => {
+      const aAudomar = a.nombre.toLowerCase().includes('audomar artigas');
+      const bAudomar = b.nombre.toLowerCase().includes('audomar artigas');
+      if (aAudomar && !bAudomar) return -1;
+      if (!aAudomar && bAudomar) return 1;
+      return a.nombre.localeCompare(b.nombre, 'es');
+    });
+}

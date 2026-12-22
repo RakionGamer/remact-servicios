@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useMemo, useRef, useTransition } from 'react';
+import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { io as ClientIO, Socket } from 'socket.io-client';
 import { DateRange } from 'react-day-picker';
@@ -156,6 +157,7 @@ export function FlujoClient({ initialMovimientos }: FlujoClientProps) {
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const socketRef = useRef<Socket | null>(null);
+  const importFileRef = useRef<(file: File) => Promise<void>>(async () => {});
 
   useEffect(() => {
     setMovimientos(initialMovimientos);
@@ -429,48 +431,73 @@ export function FlujoClient({ initialMovimientos }: FlujoClientProps) {
     await importCartolaFile(file);
   };
 
-  const handlePageDragOver = (e: React.DragEvent<HTMLDivElement>) => {
-    if (!e.dataTransfer?.types?.includes('Files')) return;
-    e.preventDefault();
-    if (!isDraggingFile) setIsDraggingFile(true);
-  };
+  importFileRef.current = importCartolaFile;
 
-  const handlePageDragLeave = (e: React.DragEvent<HTMLDivElement>) => {
-    if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+  useEffect(() => {
+    let dragDepth = 0;
+
+    const onDragEnter = (e: DragEvent) => {
+      if (!e.dataTransfer?.types?.includes('Files')) return;
+      e.preventDefault();
+      dragDepth += 1;
+      setIsDraggingFile(true);
+    };
+
+    const onDragOver = (e: DragEvent) => {
+      if (!e.dataTransfer?.types?.includes('Files')) return;
+      e.preventDefault();
+    };
+
+    const onDragLeave = (e: DragEvent) => {
+      if (!e.dataTransfer?.types?.includes('Files')) return;
+      dragDepth = Math.max(0, dragDepth - 1);
+      if (dragDepth === 0) {
+        setIsDraggingFile(false);
+      }
+    };
+
+    const onDrop = (e: DragEvent) => {
+      if (!e.dataTransfer?.types?.includes('Files')) return;
+      e.preventDefault();
+      dragDepth = 0;
       setIsDraggingFile(false);
-    }
-  };
+      const file = e.dataTransfer.files?.[0];
+      if (file) {
+        void importFileRef.current(file);
+      }
+    };
 
-  const handlePageDrop = async (e: React.DragEvent<HTMLDivElement>) => {
-    if (!e.dataTransfer?.types?.includes('Files')) return;
-    e.preventDefault();
-    setIsDraggingFile(false);
-    const file = e.dataTransfer.files?.[0];
-    if (file) {
-      await importCartolaFile(file);
-    }
-  };
+    window.addEventListener('dragenter', onDragEnter);
+    window.addEventListener('dragover', onDragOver);
+    window.addEventListener('dragleave', onDragLeave);
+    window.addEventListener('drop', onDrop);
+
+    return () => {
+      window.removeEventListener('dragenter', onDragEnter);
+      window.removeEventListener('dragover', onDragOver);
+      window.removeEventListener('dragleave', onDragLeave);
+      window.removeEventListener('drop', onDrop);
+    };
+  }, []);
 
   return (
-    <div
-      className="relative w-full max-w-full space-y-5"
-      onDragOver={handlePageDragOver}
-      onDragLeave={handlePageDragLeave}
-      onDrop={handlePageDrop}
-    >
-      {isDraggingFile && (
-        <div className="fixed inset-0 z-50 bg-zinc-900/40 backdrop-blur-[1px] flex items-center justify-center p-6 pointer-events-none">
-          <div className="bg-white border-2 border-dashed border-zinc-900 rounded-2xl px-10 py-8 text-center shadow-xl space-y-2 max-w-md">
-            <Upload className="w-10 h-10 text-zinc-900 mx-auto" />
-            <p className="text-base font-bold text-zinc-900">
-              Suelta la cartola aquí para importar
-            </p>
-            <p className="text-xs text-zinc-500">
-              Formato soportado: .xlsx / .xls (los movimientos repetidos por N° Movimiento se omitirán automáticamente)
-            </p>
-          </div>
-        </div>
-      )}
+    <div className="relative w-full max-w-full space-y-5">
+      {isDraggingFile &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div className="fixed inset-0 z-[100] w-screen h-screen bg-black/55 backdrop-blur-[2px] flex items-center justify-center p-6 pointer-events-none">
+            <div className="bg-white border-2 border-dashed border-zinc-900 rounded-2xl px-10 py-8 text-center shadow-2xl space-y-2.5 max-w-md">
+              <Upload className="w-10 h-10 text-zinc-900 mx-auto" />
+              <p className="text-base font-bold text-zinc-900">
+                Suelta la cartola aquí para importar
+              </p>
+              <p className="text-xs text-zinc-500">
+                Formato soportado: .xlsx / .xls (los movimientos repetidos por N° Movimiento se omitirán automáticamente)
+              </p>
+            </div>
+          </div>,
+          document.body
+        )}
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>

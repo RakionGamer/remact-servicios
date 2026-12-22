@@ -29,6 +29,7 @@ import {
   TareaStatus,
 } from '@/types/tareas';
 import { Loader2, UserCheck, X } from 'lucide-react';
+import { getAssignableUsers } from '@/lib/utils';
 import { toast } from 'sonner';
 
 interface TareasFormModalProps {
@@ -83,7 +84,7 @@ export function TareasFormModal({
   const [asignadoManual, setAsignadoManual] = useState('');
 
   const activeUsers = useMemo(
-    () => usuarios.filter((u) => u.rol === 'ADMIN' || u.rol === 'VENDEDOR'),
+    () => getAssignableUsers(usuarios),
     [usuarios]
   );
 
@@ -294,11 +295,13 @@ export function TareasFormModal({
                   <SelectTrigger className="bg-white h-9 w-full">
                     <SelectValue placeholder="Seleccionar responsable..." />
                   </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="NONE">Sin asignar</SelectItem>
+                  <SelectContent className="min-w-[260px] max-h-72">
+                    <SelectItem value="NONE" className="py-2 text-sm">
+                      Sin asignar
+                    </SelectItem>
                     {activeUsers.map((u) => (
-                      <SelectItem key={u.id} value={String(u.id)}>
-                        {u.nombre} ({u.rol === 'ADMIN' ? 'Admin' : 'Vendedor'})
+                      <SelectItem key={u.id} value={String(u.id)} className="py-2 text-sm">
+                        {u.nombre}
                       </SelectItem>
                     ))}
                   </SelectContent>

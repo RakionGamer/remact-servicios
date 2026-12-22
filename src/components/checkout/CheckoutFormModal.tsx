@@ -26,6 +26,7 @@ import { getClienteById } from '@/actions/clientes';
 import { createCheckoutVisita, updateCheckoutVisita } from '@/actions/checkout';
 import { CHECKOUT_STATUSES, CheckoutStatus, CheckoutVisita } from '@/types/checkout';
 import { Building2, Loader2, Lock, MapPin, Phone, Search, UserCheck, X } from 'lucide-react';
+import { getAssignableUsers } from '@/lib/utils';
 import { toast } from 'sonner';
 
 interface CheckoutFormModalProps {
@@ -64,7 +65,7 @@ export function CheckoutFormModal({
   const [notas, setNotas] = useState('');
 
   const activeUsers = useMemo(
-    () => usuarios.filter((u) => u.rol === 'ADMIN' || u.rol === 'VENDEDOR'),
+    () => getAssignableUsers(usuarios),
     [usuarios]
   );
 
@@ -338,11 +339,13 @@ export function CheckoutFormModal({
                     <SelectTrigger className="w-full h-9">
                       <SelectValue placeholder="Sin asignar" />
                     </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="NONE">Sin asignar</SelectItem>
+                    <SelectContent className="min-w-[260px] max-h-72">
+                      <SelectItem value="NONE" className="py-2 text-sm">
+                        Sin asignar
+                      </SelectItem>
                       {activeUsers.map((u) => (
-                        <SelectItem key={u.id} value={String(u.id)}>
-                          {u.nombre} ({u.rol})
+                        <SelectItem key={u.id} value={String(u.id)} className="py-2 text-sm">
+                          {u.nombre}
                         </SelectItem>
                       ))}
                     </SelectContent>
