@@ -13,7 +13,7 @@ export async function getPresupuestos() {
              COALESCE(p.cliente_razon_social, c.razon_social) as cliente_nombre, 
              COALESCE(p.cliente_identificador, c.identificador_fiscal) as cliente_rut,
              v.nombre as vendedor_nombre, a.nombre as aprobador_nombre,
-             COALESCE(p.direccion_historica, (SELECT direccion FROM direcciones_cliente dc WHERE dc.cliente_id = p.cliente_id ORDER BY es_principal DESC LIMIT 1)) as cliente_direccion
+             COALESCE(NULLIF(TRIM(p.direccion_historica), ''), (SELECT direccion FROM direcciones_cliente dc WHERE dc.cliente_id = p.cliente_id ORDER BY es_principal DESC LIMIT 1)) as cliente_direccion
       FROM presupuestos p
       LEFT JOIN clientes c ON p.cliente_id = c.id
       LEFT JOIN usuarios v ON p.vendedor_id = v.id
@@ -36,7 +36,7 @@ export async function getPresupuestoById(id: number) {
              COALESCE(p.cliente_telefono, c.telefono) as cliente_telefono, 
              COALESCE(p.cliente_correo, c.correo) as cliente_correo,
              v.nombre as vendedor_nombre, a.nombre as aprobador_nombre,
-             COALESCE(p.direccion_historica, (SELECT direccion FROM direcciones_cliente dc WHERE dc.cliente_id = p.cliente_id ORDER BY es_principal DESC LIMIT 1)) as cliente_direccion
+             COALESCE(NULLIF(TRIM(p.direccion_historica), ''), (SELECT direccion FROM direcciones_cliente dc WHERE dc.cliente_id = p.cliente_id ORDER BY es_principal DESC LIMIT 1)) as cliente_direccion
       FROM presupuestos p
       LEFT JOIN clientes c ON p.cliente_id = c.id
       LEFT JOIN usuarios v ON p.vendedor_id = v.id
@@ -120,7 +120,7 @@ export async function getPresupuestosByCliente(cliente_id: number) {
       SELECT p.*, 
              COALESCE(p.cliente_razon_social, c.razon_social) as cliente_nombre,
              v.nombre as vendedor_nombre, a.nombre as aprobador_nombre,
-             COALESCE(p.direccion_historica, (SELECT direccion FROM direcciones_cliente dc WHERE dc.cliente_id = p.cliente_id ORDER BY es_principal DESC LIMIT 1)) as cliente_direccion
+             COALESCE(NULLIF(TRIM(p.direccion_historica), ''), (SELECT direccion FROM direcciones_cliente dc WHERE dc.cliente_id = p.cliente_id ORDER BY es_principal DESC LIMIT 1)) as cliente_direccion
       FROM presupuestos p
       LEFT JOIN clientes c ON p.cliente_id = c.id
       LEFT JOIN usuarios v ON p.vendedor_id = v.id

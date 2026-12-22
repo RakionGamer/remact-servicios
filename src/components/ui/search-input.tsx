@@ -4,8 +4,9 @@ import { Input } from '@/components/ui/input';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useTransition, useState, useEffect, useRef } from 'react';
 import { Search, X } from 'lucide-react';
+import { cn } from '@/lib/utils';
 
-export function SearchInput({ placeholder = "Buscar..." }: { placeholder?: string }) {
+export function SearchInput({ placeholder = "Buscar...", className }: { placeholder?: string; className?: string }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [isPending, startTransition] = useTransition();
@@ -40,7 +41,7 @@ export function SearchInput({ placeholder = "Buscar..." }: { placeholder?: strin
   }, [value, searchParams, router]);
 
   return (
-    <div className="relative w-full sm:w-80">
+    <div className={cn("relative w-full sm:w-80", className)}>
       <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
       <Input
         ref={inputRef}

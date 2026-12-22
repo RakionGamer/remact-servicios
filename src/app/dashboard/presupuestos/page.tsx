@@ -9,7 +9,13 @@ export const dynamic = 'force-dynamic';
 
 export default async function PresupuestosPage({ searchParams }: { searchParams: Promise<any> }) {
   const params = await searchParams;
-  const query = params?.q?.toLowerCase() || '';
+  const rawQuery = params?.q?.trim() || '';
+  const normalizeText = (text?: string | null) =>
+    (text || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase();
+  const query = normalizeText(rawQuery);
   const showPapelera = params?.papelera === 'true';
 
   const result = await getPresupuestos();
@@ -26,14 +32,16 @@ export default async function PresupuestosPage({ searchParams }: { searchParams:
 
   if (query) {
     presupuestos = presupuestos.filter((p: any) =>
-      p.cliente_nombre?.toLowerCase().includes(query) ||
-      p.cliente_rut?.toLowerCase().includes(query) ||
-      p.motivo_servicio?.toLowerCase().includes(query) ||
+      normalizeText(p.cliente_nombre).includes(query) ||
+      normalizeText(p.cliente_rut).includes(query) ||
+      normalizeText(p.motivo_servicio).includes(query) ||
+      normalizeText(p.cliente_direccion).includes(query) ||
+      normalizeText(p.direccion_historica).includes(query) ||
       p.id?.toString().includes(query)
     );
   }
 
-  const trashLinkUrl = `/dashboard/presupuestos?papelera=${showPapelera ? 'false' : 'true'}${query ? `&q=${query}` : ''}`;
+  const trashLinkUrl = `/dashboard/presupuestos?papelera=${showPapelera ? 'false' : 'true'}${rawQuery ? `&q=${encodeURIComponent(rawQuery)}` : ''}`;
 
   return (
     <div className="space-y-6">
@@ -42,7 +50,10 @@ export default async function PresupuestosPage({ searchParams }: { searchParams:
         searchElement={
           <div className="flex gap-2 w-full items-center">
             <div className="flex-1">
-              <SearchInput placeholder="Buscar por N°, cliente, RUT o motivo..." />
+              <SearchInput
+                placeholder="Buscar por N°, cliente, RUT, motivo o dirección..."
+                className="sm:w-96"
+              />
             </div>
             <Button
               variant={showPapelera ? "default" : "outline"}

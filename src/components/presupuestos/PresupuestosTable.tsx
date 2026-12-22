@@ -12,7 +12,7 @@ import {
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { PresupuestoDeleteButton } from '@/components/presupuestos/PresupuestoDeleteButton';
-import { Pencil, ChevronLeft, ChevronRight, Eye, Copy, FolderArchive, ArchiveRestore } from 'lucide-react';
+import { Pencil, ChevronLeft, ChevronRight, Eye, Copy, FolderArchive, ArchiveRestore, MapPin } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { io as ClientIO } from 'socket.io-client';
 import {
@@ -254,7 +254,7 @@ export function PresupuestosTable({
         </div>
 
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 px-1">
-          <div className="w-full sm:w-[300px]">
+          <div className="w-full sm:w-auto">
             {searchElement}
           </div>
 
@@ -299,6 +299,12 @@ export function PresupuestosTable({
                   <div>
                     <span className="text-zinc-500 text-xs block mb-0.5">Motivo</span>
                     <span className="font-medium text-zinc-800 line-clamp-2">{p.motivo_servicio || '-'}</span>
+                    {p.cliente_direccion && (
+                      <span className="flex items-start gap-1 text-xs text-zinc-500 mt-1">
+                        <MapPin className="w-3 h-3 shrink-0 mt-0.5 text-zinc-400" />
+                        <span className="line-clamp-2">{p.cliente_direccion}</span>
+                      </span>
+                    )}
                   </div>
                   <div>
                     <span className="text-zinc-500 text-xs block mb-0.5">Revisado Por</span>
@@ -439,7 +445,22 @@ export function PresupuestosTable({
                     <TableCell className="font-medium text-muted-foreground">#{p.id}</TableCell>
                     <TableCell>{formatDate(p.fecha_emision)}</TableCell>
                     <TableCell className="font-medium">{p.cliente_nombre}</TableCell>
-                    <TableCell>{p.motivo_servicio || <span className="text-zinc-400 italic">No especificado</span>}</TableCell>
+                    <TableCell>
+                      <div className="flex flex-col max-w-[300px]">
+                        <span className="truncate" title={p.motivo_servicio || undefined}>
+                          {p.motivo_servicio || <span className="text-zinc-400 italic">No especificado</span>}
+                        </span>
+                        {p.cliente_direccion && (
+                          <span
+                            className="inline-flex items-center gap-1 text-xs text-zinc-500 mt-0.5"
+                            title={p.cliente_direccion}
+                          >
+                            <MapPin className="w-3 h-3 shrink-0 text-zinc-400" />
+                            <span className="truncate">{p.cliente_direccion}</span>
+                          </span>
+                        )}
+                      </div>
+                    </TableCell>
                     <TableCell className="text-zinc-900 font-medium">{p.vendedor_nombre || 'SISTEMA'}</TableCell>
                     <TableCell>
                       {getStatusBadge(p.estado || 'BORRADOR')}
@@ -541,7 +562,7 @@ export function PresupuestosTable({
                 ))
               ) : (
                 <TableRow>
-                  <TableCell colSpan={7} className="h-24 text-center text-muted-foreground">
+                  <TableCell colSpan={8} className="h-24 text-center text-muted-foreground">
                     No hay presupuestos para estos filtros.
                   </TableCell>
                 </TableRow>
