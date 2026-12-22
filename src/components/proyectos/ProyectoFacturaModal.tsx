@@ -171,7 +171,7 @@ export function ProyectoFacturaModal({
         </div>
 
         <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
-          <div className="flex-1 overflow-y-auto px-6 py-4 space-y-4">
+          <div className="flex-1 overflow-y-auto overflow-x-hidden px-6 py-4 space-y-4">
             {!isEditing && proyectoNetoClp > 0 && (
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 <span className="text-zinc-500 font-medium">Atajos de monto:</span>

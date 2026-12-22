@@ -315,7 +315,7 @@ export function ProyectoFormModal({
         </div>
 
         <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
-          <div className="flex-1 overflow-y-auto px-6 py-5 space-y-6">
+          <div className="flex-1 overflow-y-auto overflow-x-hidden px-6 py-5 space-y-6">
             {/* 1. IDENTIFICACIÓN Y COTIZACIÓN */}
             <div className="space-y-4">
               <div className="flex items-center justify-between">
@@ -383,7 +383,7 @@ export function ProyectoFormModal({
               </div>
 
               <div className="grid sm:grid-cols-3 gap-3.5">
-                <div className="sm:col-span-2 space-y-1.5">
+                <div className="sm:col-span-2 space-y-1.5 min-w-0">
                   <label className="text-xs font-medium text-zinc-700">
                     Nombre del proyecto <span className="text-zinc-900">*</span>
                   </label>
@@ -396,7 +396,7 @@ export function ProyectoFormModal({
                   />
                 </div>
 
-                <div className="space-y-1.5">
+                <div className="space-y-1.5 min-w-0">
                   <label className="text-xs font-medium text-zinc-700">Estado inicial</label>
                   <Select value={estado} onValueChange={(v) => setEstado(v as ProyectoEstado)}>
                     <SelectTrigger className="w-full h-9">
@@ -424,7 +424,7 @@ export function ProyectoFormModal({
               </h3>
 
               <div className="grid sm:grid-cols-2 gap-3.5">
-                <div className="space-y-1.5">
+                <div className="space-y-1.5 min-w-0">
                   <label className="text-xs font-medium text-zinc-700 flex items-center gap-1.5">
                     <Building2 className="w-3.5 h-3.5 text-zinc-400" />
                     Cliente
@@ -480,7 +480,7 @@ export function ProyectoFormModal({
                   )}
                 </div>
 
-                <div className="space-y-1.5">
+                <div className="space-y-1.5 min-w-0">
                   <div className="flex items-center justify-between">
                     <label className="text-xs font-medium text-zinc-700 flex items-center gap-1.5">
                       <UserCheck className="w-3.5 h-3.5 text-zinc-400" />
@@ -565,7 +565,7 @@ export function ProyectoFormModal({
               </h3>
 
               <div className="grid sm:grid-cols-3 gap-3.5">
-                <div className="space-y-1.5">
+                <div className="space-y-1.5 min-w-0">
                   <label className="text-xs font-medium text-zinc-700">Solicitud</label>
                   <DatePickerField
                     value={fechaSolicitud}
@@ -573,7 +573,7 @@ export function ProyectoFormModal({
                     placeholder="Elegir fecha"
                   />
                 </div>
-                <div className="space-y-1.5">
+                <div className="space-y-1.5 min-w-0">
                   <label className="text-xs font-medium text-zinc-700">Inicio de trabajo</label>
                   <DatePickerField
                     value={fechaInicio}
@@ -581,7 +581,7 @@ export function ProyectoFormModal({
                     placeholder="Elegir fecha"
                   />
                 </div>
-                <div className="space-y-1.5">
+                <div className="space-y-1.5 min-w-0">
                   <label className="text-xs font-medium text-zinc-700">Fin de trabajo</label>
                   <DatePickerField
                     value={fechaFin}
