@@ -107,6 +107,15 @@ function isIsoInRange(isoDate: string | null, range: DateRange | undefined): boo
   return target >= fromDate;
 }
 
+function getDefaultTwoMonthRange(): DateRange {
+  const now = new Date();
+  const from = new Date(now.getFullYear(), now.getMonth(), 1);
+  from.setHours(0, 0, 0, 0);
+  const to = new Date(now.getFullYear(), now.getMonth() + 2, 1);
+  to.setHours(0, 0, 0, 0);
+  return { from, to };
+}
+
 export function ProyectosKanbanBoard({
   initialProyectos,
   isAdmin,
@@ -126,7 +135,9 @@ export function ProyectosKanbanBoard({
   const [searchQuery, setSearchQuery] = useState('');
   const [encargadoFilter, setEncargadoFilter] = useState<string>('ALL');
   const [selectedEstados, setSelectedEstados] = useState<ProyectoEstado[]>([]);
-  const [dateRange, setDateRange] = useState<DateRange | undefined>(undefined);
+  const [dateRange, setDateRange] = useState<DateRange | undefined>(() =>
+    getDefaultTwoMonthRange()
+  );
   const [dateField, setDateField] = useState<DateFieldFilter>('ANY');
   const [todayIso, setTodayIso] = useState('');
 
@@ -533,7 +544,7 @@ export function ProyectosKanbanBoard({
       ? 'grid-cols-1'
       : visibleColumns.length === 2
       ? 'grid-cols-1 md:grid-cols-2'
-      : 'grid-cols-1 md:grid-cols-2 xl:grid-cols-3';
+      : 'grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4';
 
   return (
     <div className="w-full max-w-full space-y-5">
@@ -860,7 +871,7 @@ export function ProyectosKanbanBoard({
               </div>
 
               {/* Lista de tarjetas */}
-              <div className="p-2.5 space-y-2.5 min-h-[160px]">
+              <div className="p-2.5 space-y-2.5 min-h-[160px] max-h-[65vh] overflow-y-auto">
                 {colCards.length === 0 ? (
                   <div className="h-24 rounded-lg border border-dashed border-zinc-300/80 flex flex-col items-center justify-center text-center px-4 text-xs text-zinc-400">
                     <span>Sin proyectos en {col.label}</span>

@@ -54,6 +54,14 @@ app.prepare().then(() => {
     socket.on('checkout-updated', (data) => {
       io.to(data.roomId).emit('checkout-updated-broadcast', data);
     });
+
+    socket.on('tarea-updated', (data) => {
+      io.to(data.roomId).emit('tarea-updated-broadcast', data);
+    });
+
+    socket.on('flujo-updated', (data) => {
+      io.to(data.roomId).emit('flujo-updated-broadcast', data);
+    });
   });
 
   server.once('error', (err) => {

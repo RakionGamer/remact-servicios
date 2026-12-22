@@ -61,6 +61,7 @@ import { toast } from 'sonner';
 interface CheckoutClientProps {
   initialVisitas: CheckoutVisita[];
   isAdmin: boolean;
+  currentUserId: number;
   clientes: SimpleCliente[];
   usuarios: SimpleUsuario[];
 }
@@ -94,6 +95,7 @@ function isIsoInRange(isoDate: string | null, range: DateRange | undefined): boo
 export function CheckoutClient({
   initialVisitas,
   isAdmin,
+  currentUserId,
   clientes,
   usuarios,
 }: CheckoutClientProps) {
@@ -103,6 +105,7 @@ export function CheckoutClient({
   // Filtros
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | CheckoutStatus>('ALL');
+  const [personaFilter, setPersonaFilter] = useState<string>('ALL');
   const [candadoFilter, setCandadoFilter] = useState<'ALL' | 'SI' | 'NO'>('ALL');
   const [dateRange, setDateRange] = useState<DateRange | undefined>(undefined);
 
@@ -160,10 +163,55 @@ export function CheckoutClient({
     return { total, pendientes, completadas, conCandado };
   }, [visitas]);
 
+  const personaOptions = useMemo(() => {
+    const userOptions = usuarios
+      .filter((u) => u.rol === 'ADMIN' || u.rol === 'VENDEDOR')
+      .map((u) => ({
+        value: `USER:${u.id}`,
+        label: u.nombre,
+      }));
+
+    const seenNames = new Set(userOptions.map((o) => o.label.trim().toLowerCase()));
+    const manualOptions: { value: string; label: string }[] = [];
+
+    for (const v of visitas) {
+      if (!v.persona_asignada_id && v.persona_asignada_nombre) {
+        const cleanName = v.persona_asignada_nombre.trim();
+        const key = cleanName.toLowerCase();
+        if (cleanName && !seenNames.has(key)) {
+          seenNames.add(key);
+          manualOptions.push({
+            value: `NAME:${cleanName}`,
+            label: cleanName,
+          });
+        }
+      }
+    }
+
+    manualOptions.sort((a, b) => a.label.localeCompare(b.label, 'es'));
+    return [...userOptions, ...manualOptions];
+  }, [usuarios, visitas]);
+
   const filteredVisitas = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return visitas.filter((v) => {
       if (statusFilter !== 'ALL' && v.status !== statusFilter) return false;
+      if (personaFilter === 'MINE') {
+        if (v.persona_asignada_id !== currentUserId) return false;
+      } else if (personaFilter === 'UNASSIGNED') {
+        if (v.persona_asignada_id || (v.persona_asignada_nombre || '').trim()) return false;
+      } else if (personaFilter.startsWith('USER:')) {
+        const targetId = Number(personaFilter.slice(5));
+        if (v.persona_asignada_id !== targetId) return false;
+      } else if (personaFilter.startsWith('NAME:')) {
+        const targetName = personaFilter.slice(5).trim().toLowerCase();
+        if (
+          v.persona_asignada_id ||
+          (v.persona_asignada_nombre || '').trim().toLowerCase() !== targetName
+        ) {
+          return false;
+        }
+      }
       if (candadoFilter === 'SI' && !v.candado) return false;
       if (candadoFilter === 'NO' && v.candado) return false;
       if (dateRange?.from && !isIsoInRange(v.fecha, dateRange)) return false;
@@ -177,17 +225,19 @@ export function CheckoutClient({
         (v.notas || '').toLowerCase().includes(q)
       );
     });
-  }, [visitas, searchQuery, statusFilter, candadoFilter, dateRange]);
+  }, [visitas, searchQuery, statusFilter, personaFilter, candadoFilter, dateRange, currentUserId]);
 
   const hasActiveFilters =
     Boolean(searchQuery.trim()) ||
     statusFilter !== 'ALL' ||
+    personaFilter !== 'ALL' ||
     candadoFilter !== 'ALL' ||
     Boolean(dateRange?.from);
 
   const clearFilters = () => {
     setSearchQuery('');
     setStatusFilter('ALL');
+    setPersonaFilter('ALL');
     setCandadoFilter('ALL');
     setDateRange(undefined);
   };
@@ -342,6 +392,42 @@ export function CheckoutClient({
                     <span className={`w-2 h-2 rounded-full ${st.dotColor}`} />
                     {st.label}
                   </span>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          <Button
+            type="button"
+            variant={personaFilter === 'MINE' ? 'default' : 'outline'}
+            size="sm"
+            onClick={() =>
+              setPersonaFilter((curr) => (curr === 'MINE' ? 'ALL' : 'MINE'))
+            }
+            className={`h-9 px-3 text-xs font-semibold shrink-0 ${
+              personaFilter === 'MINE'
+                ? 'bg-zinc-900 text-white hover:bg-zinc-800'
+                : 'bg-white text-zinc-700 hover:bg-zinc-50'
+            }`}
+          >
+            <UserCheck className="w-3.5 h-3.5 mr-1.5" />
+            Mis visitas
+          </Button>
+
+          <Select
+            value={personaFilter}
+            onValueChange={setPersonaFilter}
+          >
+            <SelectTrigger className="w-full lg:w-[190px] bg-white h-9">
+              <SelectValue placeholder="Persona asignada" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">Todas las personas</SelectItem>
+              <SelectItem value="MINE">Mis visitas</SelectItem>
+              <SelectItem value="UNASSIGNED">Sin asignar</SelectItem>
+              {personaOptions.map((opt) => (
+                <SelectItem key={opt.value} value={opt.value}>
+                  {opt.label}
                 </SelectItem>
               ))}
             </SelectContent>

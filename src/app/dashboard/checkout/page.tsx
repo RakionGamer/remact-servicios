@@ -45,6 +45,7 @@ export default async function CheckoutPage() {
     <CheckoutClient
       initialVisitas={visitas}
       isAdmin={isAdmin}
+      currentUserId={Number(session.id) || 0}
       clientes={clientes}
       usuarios={usuarios}
     />

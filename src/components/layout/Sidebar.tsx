@@ -11,7 +11,7 @@ import {
   SidebarFooter,
 } from '@/components/ui/sidebar';
 import Link from 'next/link';
-import { Home, Users, Briefcase, FileText, Shield, Settings, Calculator, FolderKanban, ClipboardCheck } from 'lucide-react';
+import { Home, Users, Briefcase, FileText, Shield, Settings, Calculator, FolderKanban, ClipboardCheck, ListTodo, Wallet } from 'lucide-react';
 import { getSession } from '@/actions/auth';
 import { LogoutButton } from './LogoutButton';
 
@@ -23,6 +23,8 @@ const items = [
   { title: 'Presupuestos', url: '/dashboard/presupuestos', icon: Calculator },
   { title: 'Proyectos', url: '/dashboard/proyectos', icon: FolderKanban },
   { title: 'Checkout', url: '/dashboard/checkout', icon: ClipboardCheck },
+  { title: 'Tareas', url: '/dashboard/tareas', icon: ListTodo },
+  { title: 'Flujo de Caja', url: '/dashboard/flujo', icon: Wallet },
   { title: 'Informes', url: '/dashboard/informes', icon: FileText },
   { title: 'Configuración', url: '/dashboard/configuracion', icon: Settings },
 ];
@@ -33,7 +35,7 @@ export async function AppSidebar() {
 
   const filteredItems = items.filter(item => {
     if (isAdmin) return true;
-    return ['Inicio', 'Clientes', 'Presupuestos', 'Proyectos', 'Checkout', 'Informes', 'Configuración'].includes(item.title);
+    return ['Inicio', 'Clientes', 'Presupuestos', 'Proyectos', 'Checkout', 'Tareas', 'Informes', 'Configuración'].includes(item.title);
   });
 
   return (
