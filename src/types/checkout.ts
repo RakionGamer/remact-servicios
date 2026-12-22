@@ -22,6 +22,10 @@ export interface CheckoutVisita {
   fecha: string;
   status: CheckoutStatus;
   candado: boolean;
+  precio: number;
+  pagado: boolean;
+  banco_pago: string | null;
+  flujo_movimiento_id: number | null;
   notas: string | null;
   created_at?: string;
 }

@@ -12,6 +12,10 @@ CREATE TABLE IF NOT EXISTS checkout_visitas (
     fecha DATE NOT NULL,
     status ENUM('PENDIENTE', 'EN_CURSO', 'COMPLETADO', 'CANCELADO') NOT NULL DEFAULT 'PENDIENTE',
     candado TINYINT(1) NOT NULL DEFAULT 0,
+    precio DECIMAL(15, 2) NOT NULL DEFAULT 0,
+    pagado TINYINT(1) NOT NULL DEFAULT 0,
+    banco_pago VARCHAR(100) NULL,
+    flujo_movimiento_id INT NULL,
     notas TEXT NULL,
     creado_por INT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -20,5 +24,6 @@ CREATE TABLE IF NOT EXISTS checkout_visitas (
     INDEX idx_checkout_status (status),
     FOREIGN KEY (cliente_id) REFERENCES clientes(id) ON DELETE SET NULL,
     FOREIGN KEY (persona_asignada_id) REFERENCES usuarios(id) ON DELETE SET NULL,
+    FOREIGN KEY (flujo_movimiento_id) REFERENCES flujo_movimientos(id) ON DELETE SET NULL,
     FOREIGN KEY (creado_por) REFERENCES usuarios(id) ON DELETE SET NULL
 );

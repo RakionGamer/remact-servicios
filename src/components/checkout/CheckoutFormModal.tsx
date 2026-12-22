@@ -25,8 +25,8 @@ import { SimpleCliente, SimpleUsuario } from '@/components/proyectos/ProyectoFor
 import { getClienteById } from '@/actions/clientes';
 import { createCheckoutVisita, updateCheckoutVisita } from '@/actions/checkout';
 import { CHECKOUT_STATUSES, CheckoutStatus, CheckoutVisita } from '@/types/checkout';
-import { Building2, Loader2, Lock, MapPin, Phone, Search, UserCheck, X } from 'lucide-react';
-import { getAssignableUsers } from '@/lib/utils';
+import { Banknote, Building2, DollarSign, Loader2, Lock, MapPin, Phone, Search, UserCheck, X } from 'lucide-react';
+import { formatCLPInput, getAssignableUsers, parseCLPInput } from '@/lib/utils';
 import { toast } from 'sonner';
 
 interface CheckoutFormModalProps {
@@ -62,6 +62,9 @@ export function CheckoutFormModal({
   const [fecha, setFecha] = useState('');
   const [status, setStatus] = useState<CheckoutStatus>('PENDIENTE');
   const [candado, setCandado] = useState(false);
+  const [precio, setPrecio] = useState('');
+  const [pagado, setPagado] = useState(false);
+  const [bancoPago, setBancoPago] = useState<'SANTANDER' | 'EFECTIVO'>('SANTANDER');
   const [notas, setNotas] = useState('');
 
   const activeUsers = useMemo(
@@ -120,6 +123,9 @@ export function CheckoutFormModal({
       setFecha(visita.fecha || new Date().toISOString().substring(0, 10));
       setStatus(visita.status || 'PENDIENTE');
       setCandado(Boolean(visita.candado));
+      setPrecio(visita.precio ? formatCLPInput(visita.precio) : '');
+      setPagado(Boolean(visita.pagado));
+      setBancoPago(visita.banco_pago === 'EFECTIVO' ? 'EFECTIVO' : 'SANTANDER');
       setNotas(visita.notas || '');
     } else {
       setClienteId(null);
@@ -133,6 +139,9 @@ export function CheckoutFormModal({
       setFecha(new Date().toISOString().substring(0, 10));
       setStatus('PENDIENTE');
       setCandado(false);
+      setPrecio('');
+      setPagado(false);
+      setBancoPago('SANTANDER');
       setNotas('');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -159,6 +168,16 @@ export function CheckoutFormModal({
       return;
     }
 
+    const parsedPrecio = parseCLPInput(precio);
+    if (!Number.isFinite(parsedPrecio) || parsedPrecio < 0) {
+      toast.error('Ingresa un precio válido');
+      return;
+    }
+    if (pagado && parsedPrecio <= 0) {
+      toast.error('Para marcar como pagado, ingresa un precio mayor a 0');
+      return;
+    }
+
     setSaving(true);
     const payload = {
       cliente_id: clienteId,
@@ -172,6 +191,9 @@ export function CheckoutFormModal({
       fecha,
       status,
       candado,
+      precio: parsedPrecio,
+      pagado,
+      banco_pago: pagado ? bancoPago : null,
       notas: notas.trim() || null,
     };
 
@@ -412,6 +434,95 @@ export function CheckoutFormModal({
                   </SelectContent>
                 </Select>
               </div>
+            </div>
+
+            {/* Precio y Pagado */}
+            <div className="rounded-lg border border-zinc-200 bg-zinc-50/70 p-3.5 space-y-3">
+              <div className="grid sm:grid-cols-2 gap-3.5">
+                <div className="space-y-1.5">
+                  <label className="text-xs font-medium text-zinc-700 flex items-center gap-1.5">
+                    <DollarSign className="w-3.5 h-3.5 text-zinc-400" />
+                    Precio (CLP)
+                  </label>
+                  <div className="relative">
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-zinc-500">
+                      $
+                    </span>
+                    <Input
+                      type="text"
+                      inputMode="numeric"
+                      value={precio}
+                      onChange={(e) => setPrecio(formatCLPInput(e.target.value))}
+                      placeholder="25.000"
+                      className="h-9 pl-7 bg-white tabular-nums"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-xs font-medium text-zinc-700 block">
+                    Pagado
+                  </label>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setPagado(false)}
+                      className={`h-9 rounded-md text-xs font-semibold border transition-colors ${
+                        !pagado
+                          ? 'bg-zinc-900 text-white border-zinc-900'
+                          : 'bg-white text-zinc-700 border-zinc-200 hover:bg-zinc-50'
+                      }`}
+                    >
+                      No
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPagado(true)}
+                      className={`h-9 rounded-md text-xs font-semibold border transition-colors ${
+                        pagado
+                          ? 'bg-emerald-600 text-white border-emerald-600'
+                          : 'bg-white text-zinc-700 border-zinc-200 hover:bg-zinc-50'
+                      }`}
+                    >
+                      Sí, pagado
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {pagado && (
+                <div className="space-y-1.5 pt-1 border-t border-zinc-200/80">
+                  <label className="text-xs font-medium text-zinc-700 block">
+                    Cuenta donde ingresa el pago (se suma al Flujo de Caja)
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setBancoPago('SANTANDER')}
+                      className={`inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-md text-xs font-semibold border transition-colors ${
+                        bancoPago === 'SANTANDER'
+                          ? 'bg-zinc-900 text-white border-zinc-900'
+                          : 'bg-white text-zinc-700 border-zinc-200 hover:bg-zinc-50'
+                      }`}
+                    >
+                      <img src="/santander.svg" alt="Santander" className="w-4 h-4 shrink-0" />
+                      Santander
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setBancoPago('EFECTIVO')}
+                      className={`inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-md text-xs font-semibold border transition-colors ${
+                        bancoPago === 'EFECTIVO'
+                          ? 'bg-zinc-900 text-white border-zinc-900'
+                          : 'bg-white text-zinc-700 border-zinc-200 hover:bg-zinc-50'
+                      }`}
+                    >
+                      <Banknote className="w-4 h-4 text-emerald-500 shrink-0" />
+                      Efectivo
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Notas */}

@@ -32,3 +32,21 @@ export function getAssignableUsers<T extends { nombre: string; rol: string }>(
       return a.nombre.localeCompare(b.nombre, 'es');
     });
 }
+
+export function formatCLPInput(value: string | number | null | undefined): string {
+  if (value === null || value === undefined || value === '') return '';
+  const digits = String(value).replace(/\D/g, '');
+  if (!digits) return '';
+  const num = Number(digits);
+  if (!Number.isFinite(num)) return '';
+  return new Intl.NumberFormat('es-CL', {
+    maximumFractionDigits: 0,
+  }).format(num);
+}
+
+export function parseCLPInput(formatted: string): number {
+  const digits = String(formatted || '').replace(/\D/g, '');
+  if (!digits) return 0;
+  const num = Number(digits);
+  return Number.isFinite(num) ? num : 0;
+}

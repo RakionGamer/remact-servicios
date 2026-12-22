@@ -18,6 +18,7 @@ import {
   FlujoTipoMovimiento,
 } from '@/types/flujo';
 import { ArrowDownLeft, ArrowUpRight, Banknote, Landmark, Loader2, Star } from 'lucide-react';
+import { formatCLPInput, parseCLPInput } from '@/lib/utils';
 import { toast } from 'sonner';
 
 interface FlujoFormModalProps {
@@ -50,7 +51,7 @@ export function FlujoFormModal({
     if (movimientoItem) {
       const upperBanco = (movimientoItem.banco || 'SANTANDER').toUpperCase();
       setBanco(upperBanco === 'EFECTIVO' ? 'EFECTIVO' : 'SANTANDER');
-      setMonto(String(movimientoItem.monto ?? ''));
+      setMonto(movimientoItem.monto ? formatCLPInput(Math.round(movimientoItem.monto)) : '');
       setMovimiento(movimientoItem.movimiento || 'EGRESO');
       setDetalle(movimientoItem.detalle || '');
       setFecha(movimientoItem.fecha || new Date().toISOString().substring(0, 10));
@@ -68,7 +69,7 @@ export function FlujoFormModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const resolvedBanco = banco.trim().toUpperCase();
-    const parsedMonto = Number(monto.replace(',', '.'));
+    const parsedMonto = parseCLPInput(monto);
 
     if (!resolvedBanco) {
       toast.error('Ingresa el banco o cuenta');
@@ -197,16 +198,20 @@ export function FlujoFormModal({
               <label className="block text-xs font-semibold text-zinc-700 mb-1.5">
                 Monto (CLP) <span className="text-rose-500">*</span>
               </label>
-              <Input
-                type="number"
-                min="1"
-                step="1"
-                value={monto}
-                onChange={(e) => setMonto(e.target.value)}
-                placeholder="Ej: 250000"
-                className="bg-white h-9 tabular-nums"
-                autoFocus={!isEditing}
-              />
+              <div className="relative">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-zinc-500">
+                  $
+                </span>
+                <Input
+                  type="text"
+                  inputMode="numeric"
+                  value={monto}
+                  onChange={(e) => setMonto(formatCLPInput(e.target.value))}
+                  placeholder="250.000"
+                  className="bg-white h-9 pl-7 tabular-nums"
+                  autoFocus={!isEditing}
+                />
+              </div>
             </div>
 
             <div>

@@ -5,10 +5,12 @@ import { useRouter } from 'next/navigation';
 import { io as ClientIO, Socket } from 'socket.io-client';
 import { DateRange } from 'react-day-picker';
 import { CHECKOUT_STATUSES, CheckoutStatus, CheckoutVisita } from '@/types/checkout';
-import { formatDateCL } from '@/types/proyectos';
+import { formatCLP, formatDateCL } from '@/types/proyectos';
+import { formatCLPInput, parseCLPInput } from '@/lib/utils';
 import {
   deleteCheckoutVisita,
   toggleCheckoutCandado,
+  updateCheckoutPago,
   updateCheckoutStatus,
 } from '@/actions/checkout';
 import { CheckoutFormModal } from '@/components/checkout/CheckoutFormModal';
@@ -41,9 +43,11 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import {
+  Banknote,
   CheckCircle2,
   ClipboardCheck,
   Clock,
+  DollarSign,
   Loader2,
   Lock,
   MapPin,
@@ -108,6 +112,7 @@ export function CheckoutClient({
   const [statusFilter, setStatusFilter] = useState<'ALL' | CheckoutStatus>('ALL');
   const [personaFilter, setPersonaFilter] = useState<string>('ALL');
   const [candadoFilter, setCandadoFilter] = useState<'ALL' | 'SI' | 'NO'>('ALL');
+  const [pagadoFilter, setPagadoFilter] = useState<'ALL' | 'SI' | 'NO'>('ALL');
   const [dateRange, setDateRange] = useState<DateRange | undefined>(undefined);
 
   // Modales
@@ -115,6 +120,11 @@ export function CheckoutClient({
   const [editingVisita, setEditingVisita] = useState<CheckoutVisita | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<CheckoutVisita | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [pagoTarget, setPagoTarget] = useState<CheckoutVisita | null>(null);
+  const [pagoPrecio, setPagoPrecio] = useState('');
+  const [pagoPagado, setPagoPagado] = useState(false);
+  const [pagoBanco, setPagoBanco] = useState<'SANTANDER' | 'EFECTIVO'>('SANTANDER');
+  const [savingPago, setSavingPago] = useState(false);
 
   const socketRef = useRef<Socket | null>(null);
 
@@ -215,6 +225,8 @@ export function CheckoutClient({
       }
       if (candadoFilter === 'SI' && !v.candado) return false;
       if (candadoFilter === 'NO' && v.candado) return false;
+      if (pagadoFilter === 'SI' && !v.pagado) return false;
+      if (pagadoFilter === 'NO' && v.pagado) return false;
       if (dateRange?.from && !isIsoInRange(v.fecha, dateRange)) return false;
 
       if (!q) return true;
@@ -226,13 +238,14 @@ export function CheckoutClient({
         (v.notas || '').toLowerCase().includes(q)
       );
     });
-  }, [visitas, deferredSearch, statusFilter, personaFilter, candadoFilter, dateRange, currentUserId]);
+  }, [visitas, deferredSearch, statusFilter, personaFilter, candadoFilter, pagadoFilter, dateRange, currentUserId]);
 
   const hasActiveFilters =
     Boolean(searchQuery.trim()) ||
     statusFilter !== 'ALL' ||
     personaFilter !== 'ALL' ||
     candadoFilter !== 'ALL' ||
+    pagadoFilter !== 'ALL' ||
     Boolean(dateRange?.from);
 
   const clearFilters = () => {
@@ -240,6 +253,7 @@ export function CheckoutClient({
     setStatusFilter('ALL');
     setPersonaFilter('ALL');
     setCandadoFilter('ALL');
+    setPagadoFilter('ALL');
     setDateRange(undefined);
   };
 
@@ -272,6 +286,56 @@ export function CheckoutClient({
 
     toast.success(`Candado: ${nextCandado ? 'Sí' : 'No'}`);
     emitUpdate();
+    router.refresh();
+  };
+
+  const openPagoModal = (v: CheckoutVisita) => {
+    setPagoTarget(v);
+    setPagoPrecio(v.precio > 0 ? formatCLPInput(v.precio) : '');
+    setPagoPagado(Boolean(v.pagado));
+    setPagoBanco(v.banco_pago === 'EFECTIVO' ? 'EFECTIVO' : 'SANTANDER');
+  };
+
+  const handleSavePago = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!pagoTarget) return;
+
+    const parsedPrecio = parseCLPInput(pagoPrecio);
+    if (!Number.isFinite(parsedPrecio) || parsedPrecio < 0) {
+      toast.error('Ingresa un precio válido');
+      return;
+    }
+    if (pagoPagado && parsedPrecio <= 0) {
+      toast.error('Para marcar como pagado, el precio debe ser mayor a 0');
+      return;
+    }
+
+    setSavingPago(true);
+    const res = await updateCheckoutPago(pagoTarget.id, {
+      precio: parsedPrecio,
+      pagado: pagoPagado,
+      banco_pago: pagoPagado ? pagoBanco : null,
+    });
+    setSavingPago(false);
+
+    if (!res.success) {
+      toast.error(res.error || 'No se pudo actualizar el pago');
+      return;
+    }
+
+    toast.success(
+      pagoPagado
+        ? `Pago registrado en ${pagoBanco === 'SANTANDER' ? 'Santander' : 'Efectivo'}`
+        : 'Pago marcado como pendiente'
+    );
+    setPagoTarget(null);
+    emitUpdate();
+    if (socketRef.current) {
+      socketRef.current.emit('flujo-updated', {
+        roomId: 'flujo-list',
+        action: 'list_updated',
+      });
+    }
     router.refresh();
   };
 
@@ -448,6 +512,20 @@ export function CheckoutClient({
             </SelectContent>
           </Select>
 
+          <Select
+            value={pagadoFilter}
+            onValueChange={(v) => setPagadoFilter(v as 'ALL' | 'SI' | 'NO')}
+          >
+            <SelectTrigger className="w-full lg:w-[155px] shrink-0 bg-white h-9">
+              <SelectValue placeholder="Pagado" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">Pagado: Todos</SelectItem>
+              <SelectItem value="SI">Pagado: Sí</SelectItem>
+              <SelectItem value="NO">Pagado: No</SelectItem>
+            </SelectContent>
+          </Select>
+
           <div className="flex items-center gap-1.5">
             <DatePickerWithRange
               date={dateRange}
@@ -560,6 +638,24 @@ export function CheckoutClient({
                       <Lock className="w-3 h-3" />
                       Candado: {v.candado ? 'Sí' : 'No'}
                     </button>
+
+                    <button
+                      type="button"
+                      onClick={() => openPagoModal(v)}
+                      className={`inline-flex items-center gap-1.5 px-2.5 h-8 rounded-md text-xs font-semibold border transition-colors ${
+                        v.pagado
+                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                          : 'bg-white text-zinc-700 border-zinc-200 hover:bg-zinc-50'
+                      }`}
+                    >
+                      <DollarSign className="w-3 h-3" />
+                      {v.precio > 0 ? formatCLP(v.precio) : 'Sin precio'} ·{' '}
+                      {v.pagado
+                        ? v.banco_pago === 'EFECTIVO'
+                          ? 'Pagado (Efectivo)'
+                          : 'Pagado (Santander)'
+                        : 'No pagado'}
+                    </button>
                   </div>
 
                   <div className="flex items-center gap-1.5 ml-auto">
@@ -612,10 +708,16 @@ export function CheckoutClient({
                   <TableHead className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 w-[150px]">
                     Status
                   </TableHead>
-                  <TableHead className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 text-center w-[110px]">
+                  <TableHead className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 text-center w-[95px]">
                     Candado
                   </TableHead>
-                  <TableHead className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 text-right w-[95px]">
+                  <TableHead className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 text-right w-[105px]">
+                    Precio
+                  </TableHead>
+                  <TableHead className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 text-center w-[135px]">
+                    Pagado
+                  </TableHead>
+                  <TableHead className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 text-right w-[90px]">
                     Acciones
                   </TableHead>
                 </TableRow>
@@ -688,6 +790,36 @@ export function CheckoutClient({
                       </button>
                     </TableCell>
 
+                    <TableCell className="align-middle py-3 text-right text-sm font-semibold text-zinc-800 tabular-nums whitespace-nowrap">
+                      {v.precio > 0 ? formatCLP(v.precio) : <span className="text-zinc-400 font-normal">—</span>}
+                    </TableCell>
+
+                    <TableCell className="align-middle py-3 text-center">
+                      <button
+                        type="button"
+                        onClick={() => openPagoModal(v)}
+                        className={`inline-flex items-center justify-center gap-1.5 px-2.5 h-7 rounded-full text-xs font-semibold border transition-colors ${
+                          v.pagado
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
+                            : 'bg-white text-zinc-600 border-zinc-200 hover:bg-zinc-100'
+                        }`}
+                        title="Clic para registrar o editar pago"
+                      >
+                        {v.pagado ? (
+                          <>
+                            {v.banco_pago === 'EFECTIVO' ? (
+                              <Banknote className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                            ) : (
+                              <img src="/santander.svg" alt="Santander" className="w-3.5 h-3.5 shrink-0" />
+                            )}
+                            <span>Pagado</span>
+                          </>
+                        ) : (
+                          <span>No pagado</span>
+                        )}
+                      </button>
+                    </TableCell>
+
                     <TableCell className="align-middle py-3 text-right">
                       <div className="inline-flex items-center gap-1">
                         <Button
@@ -738,6 +870,126 @@ export function CheckoutClient({
           router.refresh();
         }}
       />
+
+      {/* Modal Pago Rápido de Checkout */}
+      <Dialog
+        open={Boolean(pagoTarget)}
+        onOpenChange={(o) => !o && !savingPago && setPagoTarget(null)}
+      >
+        <DialogContent className="sm:max-w-md bg-white">
+          <DialogHeader>
+            <DialogTitle>Pago del Checkout #{pagoTarget?.id}</DialogTitle>
+            <DialogDescription>
+              {pagoTarget?.cliente_nombre} — {pagoTarget?.direccion}
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleSavePago} className="space-y-4 mt-1">
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-zinc-700 block">
+                Precio (CLP)
+              </label>
+              <div className="relative">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-zinc-500">
+                  $
+                </span>
+                <Input
+                  type="text"
+                  inputMode="numeric"
+                  value={pagoPrecio}
+                  onChange={(e) => setPagoPrecio(formatCLPInput(e.target.value))}
+                  placeholder="25.000"
+                  className="h-9 pl-7 bg-white tabular-nums"
+                  autoFocus
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-zinc-700 block">
+                Pagado
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPagoPagado(false)}
+                  className={`h-9 rounded-md text-xs font-semibold border transition-colors ${
+                    !pagoPagado
+                      ? 'bg-zinc-900 text-white border-zinc-900'
+                      : 'bg-white text-zinc-700 border-zinc-200 hover:bg-zinc-50'
+                  }`}
+                >
+                  No pagado
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPagoPagado(true)}
+                  className={`h-9 rounded-md text-xs font-semibold border transition-colors ${
+                    pagoPagado
+                      ? 'bg-emerald-600 text-white border-emerald-600'
+                      : 'bg-white text-zinc-700 border-zinc-200 hover:bg-zinc-50'
+                  }`}
+                >
+                  Sí, pagado
+                </button>
+              </div>
+            </div>
+
+            {pagoPagado && (
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-zinc-700 block">
+                  Sumar al saldo de:
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setPagoBanco('SANTANDER')}
+                    className={`inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-md text-xs font-semibold border transition-colors ${
+                      pagoBanco === 'SANTANDER'
+                        ? 'bg-zinc-900 text-white border-zinc-900'
+                        : 'bg-white text-zinc-700 border-zinc-200 hover:bg-zinc-50'
+                    }`}
+                  >
+                    <img src="/santander.svg" alt="Santander" className="w-4 h-4 shrink-0" />
+                    Santander
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPagoBanco('EFECTIVO')}
+                    className={`inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-md text-xs font-semibold border transition-colors ${
+                      pagoBanco === 'EFECTIVO'
+                        ? 'bg-zinc-900 text-white border-zinc-900'
+                        : 'bg-white text-zinc-700 border-zinc-200 hover:bg-zinc-50'
+                    }`}
+                  >
+                    <Banknote className="w-4 h-4 text-emerald-500 shrink-0" />
+                    Efectivo
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <DialogFooter className="flex flex-row justify-end gap-2 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setPagoTarget(null)}
+                disabled={savingPago}
+              >
+                Cancelar
+              </Button>
+              <Button
+                type="submit"
+                disabled={savingPago}
+                className="bg-zinc-900 hover:bg-zinc-800 text-white"
+              >
+                {savingPago && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                Guardar
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       {/* Modal Confirmar Eliminación (Solo ADMIN) */}
       {isAdmin && (
