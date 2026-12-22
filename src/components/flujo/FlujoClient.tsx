@@ -244,6 +244,16 @@ export function FlujoClient({ initialMovimientos }: FlujoClientProps) {
     return map;
   }, [movimientos]);
 
+  const cuentaCounts = useMemo(() => {
+    let santander = 0;
+    let efectivo = 0;
+    for (const m of movimientos) {
+      if (m.banco === 'SANTANDER') santander += 1;
+      else if (m.banco === 'EFECTIVO') efectivo += 1;
+    }
+    return { total: movimientos.length, santander, efectivo };
+  }, [movimientos]);
+
   const filteredMovimientos = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return movimientos.filter((m) => {
@@ -635,6 +645,74 @@ export function FlujoClient({ initialMovimientos }: FlujoClientProps) {
         </Card>
       </div>
 
+      {/* Pestañas por Cuenta */}
+      <div className="flex items-center gap-1 border-b border-zinc-200 overflow-x-auto">
+        <button
+          type="button"
+          onClick={() => setBancoFilter('ALL')}
+          className={`inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold border-b-2 transition-colors whitespace-nowrap ${
+            bancoFilter === 'ALL'
+              ? 'border-zinc-900 text-zinc-900'
+              : 'border-transparent text-zinc-500 hover:text-zinc-800'
+          }`}
+        >
+          <span>Todos</span>
+          <span
+            className={`text-xs px-2 py-0.5 rounded-full tabular-nums ${
+              bancoFilter === 'ALL'
+                ? 'bg-zinc-900 text-white'
+                : 'bg-zinc-100 text-zinc-600'
+            }`}
+          >
+            {cuentaCounts.total}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setBancoFilter('SANTANDER')}
+          className={`inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold border-b-2 transition-colors whitespace-nowrap ${
+            bancoFilter === 'SANTANDER'
+              ? 'border-zinc-900 text-zinc-900'
+              : 'border-transparent text-zinc-500 hover:text-zinc-800'
+          }`}
+        >
+          <img src="/santander.svg" alt="Santander" className="w-4 h-4 shrink-0" />
+          <span>Santander</span>
+          <span
+            className={`text-xs px-2 py-0.5 rounded-full tabular-nums ${
+              bancoFilter === 'SANTANDER'
+                ? 'bg-zinc-900 text-white'
+                : 'bg-zinc-100 text-zinc-600'
+            }`}
+          >
+            {cuentaCounts.santander}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setBancoFilter('EFECTIVO')}
+          className={`inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold border-b-2 transition-colors whitespace-nowrap ${
+            bancoFilter === 'EFECTIVO'
+              ? 'border-zinc-900 text-zinc-900'
+              : 'border-transparent text-zinc-500 hover:text-zinc-800'
+          }`}
+        >
+          <Banknote className="w-4 h-4 text-emerald-600 shrink-0" />
+          <span>Efectivo</span>
+          <span
+            className={`text-xs px-2 py-0.5 rounded-full tabular-nums ${
+              bancoFilter === 'EFECTIVO'
+                ? 'bg-zinc-900 text-white'
+                : 'bg-zinc-100 text-zinc-600'
+            }`}
+          >
+            {cuentaCounts.efectivo}
+          </span>
+        </button>
+      </div>
+
       {/* Panel de Filtros */}
       <div className="rounded-xl border border-zinc-200 bg-white p-3.5 space-y-3">
         <div className="flex flex-col lg:flex-row lg:items-center gap-2.5">
@@ -642,37 +720,6 @@ export function FlujoClient({ initialMovimientos }: FlujoClientProps) {
             value={searchQuery}
             onDebouncedChange={setSearchQuery}
           />
-
-          <div className="inline-flex items-center rounded-md border border-zinc-200 bg-white p-0.5 h-9 shrink-0">
-            <button
-              type="button"
-              onClick={() =>
-                setBancoFilter((curr) => (curr === 'SANTANDER' ? 'ALL' : 'SANTANDER'))
-              }
-              className={`inline-flex items-center gap-1.5 px-2.5 h-full rounded-sm text-xs font-semibold transition-colors ${
-                bancoFilter === 'SANTANDER'
-                  ? 'bg-zinc-900 text-white'
-                  : 'text-zinc-700 hover:bg-zinc-100'
-              }`}
-            >
-              <img src="/santander.svg" alt="Santander" className="w-4 h-4 shrink-0" />
-              Santander
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                setBancoFilter((curr) => (curr === 'EFECTIVO' ? 'ALL' : 'EFECTIVO'))
-              }
-              className={`inline-flex items-center gap-1.5 px-2.5 h-full rounded-sm text-xs font-semibold transition-colors ${
-                bancoFilter === 'EFECTIVO'
-                  ? 'bg-zinc-900 text-white'
-                  : 'text-zinc-700 hover:bg-zinc-100'
-              }`}
-            >
-              <Banknote className="w-4 h-4 text-emerald-500 shrink-0" />
-              Efectivo
-            </button>
-          </div>
 
           <div className="inline-flex items-center rounded-md border border-zinc-200 bg-white p-0.5 h-9 shrink-0">
             <button
