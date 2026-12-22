@@ -111,7 +111,7 @@ export default async function DashboardInicio() {
             <Card>
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                 <CardTitle className="text-sm font-medium">Saldo Santander</CardTitle>
-                <Landmark className="h-4 w-4 text-muted-foreground" />
+                <img src="/santander.svg" alt="Santander" className="h-5 w-5" />
               </CardHeader>
               <CardContent>
                 <div
@@ -128,7 +128,7 @@ export default async function DashboardInicio() {
             <Card>
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                 <CardTitle className="text-sm font-medium">Saldo Efectivo</CardTitle>
-                <Banknote className="h-4 w-4 text-muted-foreground" />
+                <Banknote className="h-5 w-5 text-emerald-600" />
               </CardHeader>
               <CardContent>
                 <div

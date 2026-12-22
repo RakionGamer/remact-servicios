@@ -544,7 +544,7 @@ export function ProyectosKanbanBoard({
       ? 'grid-cols-1'
       : visibleColumns.length === 2
       ? 'grid-cols-1 md:grid-cols-2'
-      : 'grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4';
+      : 'grid-cols-1 md:grid-cols-2 xl:grid-cols-3';
 
   return (
     <div className="w-full max-w-full space-y-5">

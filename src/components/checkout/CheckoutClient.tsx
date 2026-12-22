@@ -366,8 +366,8 @@ export function CheckoutClient({
 
       {/* Panel de Filtros */}
       <div className="rounded-xl border border-zinc-200 bg-white p-3.5 space-y-3">
-        <div className="flex flex-col lg:flex-row lg:items-center gap-2.5">
-          <div className="relative flex-1 min-w-0">
+        <div className="flex flex-col lg:flex-row lg:flex-wrap lg:items-center gap-2.5">
+          <div className="relative flex-1 min-w-[240px]">
             <Search className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <Input
               value={searchQuery}
@@ -437,7 +437,7 @@ export function CheckoutClient({
             value={candadoFilter}
             onValueChange={(v) => setCandadoFilter(v as 'ALL' | 'SI' | 'NO')}
           >
-            <SelectTrigger className="w-full lg:w-[140px] bg-white h-9">
+            <SelectTrigger className="w-full lg:w-[165px] shrink-0 bg-white h-9">
               <SelectValue placeholder="Candado" />
             </SelectTrigger>
             <SelectContent>

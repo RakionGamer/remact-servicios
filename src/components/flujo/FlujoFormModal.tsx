@@ -141,7 +141,7 @@ export function FlujoFormModal({
                       : 'bg-white text-zinc-700 border-zinc-200 hover:bg-zinc-50'
                   }`}
                 >
-                  <Landmark className="w-3.5 h-3.5" />
+                  <img src="/santander.svg" alt="Santander" className="w-4 h-4 shrink-0" />
                   Santander
                 </button>
                 <button
@@ -153,7 +153,7 @@ export function FlujoFormModal({
                       : 'bg-white text-zinc-700 border-zinc-200 hover:bg-zinc-50'
                   }`}
                 >
-                  <Banknote className="w-3.5 h-3.5" />
+                  <Banknote className="w-4 h-4 text-emerald-500 shrink-0" />
                   Efectivo
                 </button>
               </div>

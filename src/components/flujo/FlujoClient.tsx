@@ -348,7 +348,7 @@ export function FlujoClient({ initialMovimientos }: FlujoClientProps) {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Saldo Santander</CardTitle>
-            <Landmark className="h-4 w-4 text-muted-foreground" />
+            <img src="/santander.svg" alt="Santander" className="h-5 w-5" />
           </CardHeader>
           <CardContent>
             <div
@@ -365,7 +365,7 @@ export function FlujoClient({ initialMovimientos }: FlujoClientProps) {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Saldo Efectivo</CardTitle>
-            <Banknote className="h-4 w-4 text-muted-foreground" />
+            <Banknote className="h-5 w-5 text-emerald-600" />
           </CardHeader>
           <CardContent>
             <div
@@ -418,36 +418,65 @@ export function FlujoClient({ initialMovimientos }: FlujoClientProps) {
             />
           </div>
 
-          <Select value={bancoFilter} onValueChange={setBancoFilter}>
-            <SelectTrigger className="w-full lg:w-[160px] bg-white h-9">
-              <SelectValue placeholder="Banco" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ALL">Todos los bancos</SelectItem>
-              {availableBancos.map((b) => (
-                <SelectItem key={b} value={b}>
-                  {b}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <div className="inline-flex items-center rounded-md border border-zinc-200 bg-white p-0.5 h-9 shrink-0">
+            <button
+              type="button"
+              onClick={() =>
+                setBancoFilter((curr) => (curr === 'SANTANDER' ? 'ALL' : 'SANTANDER'))
+              }
+              className={`inline-flex items-center gap-1.5 px-2.5 h-full rounded-sm text-xs font-semibold transition-colors ${
+                bancoFilter === 'SANTANDER'
+                  ? 'bg-zinc-900 text-white'
+                  : 'text-zinc-700 hover:bg-zinc-100'
+              }`}
+            >
+              <img src="/santander.svg" alt="Santander" className="w-4 h-4 shrink-0" />
+              Santander
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                setBancoFilter((curr) => (curr === 'EFECTIVO' ? 'ALL' : 'EFECTIVO'))
+              }
+              className={`inline-flex items-center gap-1.5 px-2.5 h-full rounded-sm text-xs font-semibold transition-colors ${
+                bancoFilter === 'EFECTIVO'
+                  ? 'bg-zinc-900 text-white'
+                  : 'text-zinc-700 hover:bg-zinc-100'
+              }`}
+            >
+              <Banknote className="w-4 h-4 text-emerald-500 shrink-0" />
+              Efectivo
+            </button>
+          </div>
 
-          <Select
-            value={tipoFilter}
-            onValueChange={(v) => setTipoFilter(v as 'ALL' | FlujoTipoMovimiento)}
-          >
-            <SelectTrigger className="w-full lg:w-[160px] bg-white h-9">
-              <SelectValue placeholder="Movimiento" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ALL">Todos (Ing/Egr)</SelectItem>
-              {FLUJO_MOVIMIENTOS.map((m) => (
-                <SelectItem key={m.value} value={m.value}>
-                  {m.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <div className="inline-flex items-center rounded-md border border-zinc-200 bg-white p-0.5 h-9 shrink-0">
+            <button
+              type="button"
+              onClick={() =>
+                setTipoFilter((curr) => (curr === 'INGRESO' ? 'ALL' : 'INGRESO'))
+              }
+              className={`inline-flex items-center gap-1 px-2.5 h-full rounded-sm text-xs font-semibold transition-colors ${
+                tipoFilter === 'INGRESO'
+                  ? 'bg-emerald-600 text-white'
+                  : 'text-zinc-700 hover:bg-zinc-100'
+              }`}
+            >
+              Ingresos
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                setTipoFilter((curr) => (curr === 'EGRESO' ? 'ALL' : 'EGRESO'))
+              }
+              className={`inline-flex items-center gap-1 px-2.5 h-full rounded-sm text-xs font-semibold transition-colors ${
+                tipoFilter === 'EGRESO'
+                  ? 'bg-rose-600 text-white'
+                  : 'text-zinc-700 hover:bg-zinc-100'
+              }`}
+            >
+              Egresos
+            </button>
+          </div>
 
           <div className="flex items-center gap-1.5">
             <DatePickerWithRange
@@ -575,119 +604,158 @@ export function FlujoClient({ initialMovimientos }: FlujoClientProps) {
           </div>
 
           {/* Vista Desktop */}
-          <div className="hidden lg:block bg-white border border-zinc-200 rounded-xl overflow-hidden">
+          <div className="hidden lg:block bg-white border border-zinc-200 rounded-xl overflow-hidden shadow-2xs">
             <Table className="table-fixed w-full">
-              <TableHeader className="bg-zinc-50/80">
-                <TableRow>
-                  <TableHead className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 w-[13%]">
-                    Banco
-                  </TableHead>
-                  <TableHead className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 text-right w-[14%]">
-                    Monto
-                  </TableHead>
-                  <TableHead className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 w-[12%]">
-                    Movimiento
-                  </TableHead>
-                  <TableHead className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 w-[39%]">
-                    Detalle
-                  </TableHead>
-                  <TableHead className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 w-[11%]">
+              <TableHeader className="bg-zinc-50/90 border-b border-zinc-200">
+                <TableRow className="hover:bg-transparent">
+                  <TableHead className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 w-[12%]">
                     Fecha
                   </TableHead>
-                  <TableHead className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 text-right w-[11%]">
+                  <TableHead className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 w-[35%]">
+                    Detalle
+                  </TableHead>
+                  <TableHead className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 w-[14%]">
+                    Cuenta
+                  </TableHead>
+                  <TableHead className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 w-[13%]">
+                    Movimiento
+                  </TableHead>
+                  <TableHead className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 text-right w-[15%]">
+                    Monto
+                  </TableHead>
+                  <TableHead className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 text-right w-[11%]">
                     Acciones
                   </TableHead>
                 </TableRow>
               </TableHeader>
-              <TableBody>
-                {filteredMovimientos.map((m) => (
-                  <TableRow
-                    key={m.id}
-                    className={
-                      m.destacado
-                        ? 'bg-emerald-50/80 hover:bg-emerald-100/70'
-                        : 'hover:bg-zinc-50/60'
-                    }
-                  >
-                    <TableCell className="align-middle py-3.5 font-semibold text-sm text-zinc-800">
-                      {m.banco}
-                    </TableCell>
-
-                    <TableCell
-                      className={`align-middle py-3.5 text-right text-sm font-semibold tabular-nums whitespace-nowrap ${
-                        m.movimiento === 'INGRESO'
-                          ? 'text-emerald-700'
-                          : 'text-zinc-900'
-                      }`}
+              <TableBody className="divide-y divide-zinc-100">
+                {filteredMovimientos.map((m) => {
+                  const isIngreso = m.movimiento === 'INGRESO';
+                  const isSantander = m.banco === 'SANTANDER';
+                  return (
+                    <TableRow
+                      key={m.id}
+                      className={
+                        m.destacado
+                          ? 'bg-emerald-50/70 hover:bg-emerald-50 border-l-4 border-l-emerald-500'
+                          : 'hover:bg-zinc-50/70'
+                      }
                     >
-                      {m.movimiento === 'INGRESO' ? '+' : '-'}
-                      {formatCLP(m.monto)}
-                    </TableCell>
+                      <TableCell className="px-4 py-3.5 align-middle text-sm text-zinc-500 tabular-nums whitespace-nowrap">
+                        {formatDateCL(m.fecha)}
+                      </TableCell>
 
-                    <TableCell className="align-middle py-3.5">
-                      <span
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${
-                          m.movimiento === 'INGRESO'
-                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                            : 'bg-rose-50 text-rose-700 border-rose-200'
+                      <TableCell
+                        className="px-4 py-3.5 align-middle text-sm font-medium text-zinc-900 truncate"
+                        title={m.detalle}
+                      >
+                        {m.detalle}
+                      </TableCell>
+
+                      <TableCell className="px-4 py-3.5 align-middle text-sm font-medium text-zinc-900 whitespace-nowrap">
+                        <div className="inline-flex items-center gap-2">
+                          {isSantander ? (
+                            <img
+                              src="/santander.svg"
+                              alt="Santander"
+                              className="w-6 h-6 shrink-0"
+                            />
+                          ) : (
+                            <Banknote className="w-6 h-6 text-emerald-600 shrink-0" />
+                          )}
+                          <span>
+                            {isSantander
+                              ? 'Santander'
+                              : m.banco === 'EFECTIVO'
+                                ? 'Efectivo'
+                                : m.banco}
+                          </span>
+                        </div>
+                      </TableCell>
+
+                      <TableCell className="px-4 py-3.5 align-middle">
+                        <span
+                          className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold border ${
+                            isIngreso
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                              : 'bg-rose-50 text-rose-700 border-rose-200'
+                          }`}
+                        >
+                          {isIngreso ? 'Ingreso' : 'Egreso'}
+                        </span>
+                      </TableCell>
+
+                      <TableCell
+                        className={`px-4 py-3.5 align-middle text-right text-sm font-bold tabular-nums whitespace-nowrap ${
+                          isIngreso ? 'text-emerald-700' : 'text-rose-600'
                         }`}
                       >
-                        {m.movimiento}
-                      </span>
-                    </TableCell>
+                        {isIngreso ? '+' : '-'}
+                        {formatCLP(m.monto)}
+                      </TableCell>
 
-                    <TableCell className="align-middle py-3.5 text-sm text-zinc-800 truncate" title={m.detalle}>
-                      {m.detalle}
-                    </TableCell>
-
-                    <TableCell className="align-middle py-3.5 text-sm text-zinc-700 tabular-nums whitespace-nowrap">
-                      {formatDateCL(m.fecha)}
-                    </TableCell>
-
-                    <TableCell className="align-middle py-3.5 text-right">
-                      <div className="inline-flex items-center gap-1">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className={`h-8 w-8 ${
-                            m.destacado
-                              ? 'text-emerald-600 hover:text-emerald-700'
-                              : 'text-zinc-400 hover:text-zinc-900'
-                          }`}
-                          onClick={() => handleToggleDestacado(m)}
-                          title={m.destacado ? 'Quitar resaltado' : 'Resaltar fila'}
-                        >
-                          <Star
-                            className={`w-4 h-4 ${m.destacado ? 'fill-emerald-500' : ''}`}
-                          />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-8 w-8 text-zinc-500 hover:text-zinc-900"
-                          onClick={() => {
-                            setEditingItem(m);
-                            setFormOpen(true);
-                          }}
-                          title="Editar movimiento"
-                        >
-                          <Pencil className="w-4 h-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-8 w-8 text-zinc-400 hover:text-zinc-900"
-                          onClick={() => setDeleteTarget(m)}
-                          title="Eliminar movimiento"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
+                      <TableCell className="px-4 py-3.5 align-middle text-right">
+                        <div className="inline-flex items-center justify-end gap-1">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className={`h-8 w-8 ${
+                              m.destacado
+                                ? 'text-emerald-600 hover:text-emerald-700'
+                                : 'text-zinc-400 hover:text-zinc-900'
+                            }`}
+                            onClick={() => handleToggleDestacado(m)}
+                            title={m.destacado ? 'Quitar resaltado' : 'Resaltar fila'}
+                          >
+                            <Star
+                              className={`w-4 h-4 ${m.destacado ? 'fill-emerald-500' : ''}`}
+                            />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8 text-zinc-500 hover:text-zinc-900"
+                            onClick={() => {
+                              setEditingItem(m);
+                              setFormOpen(true);
+                            }}
+                            title="Editar movimiento"
+                          >
+                            <Pencil className="w-4 h-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8 text-zinc-400 hover:text-zinc-900"
+                            onClick={() => setDeleteTarget(m)}
+                            title="Eliminar movimiento"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
               </TableBody>
             </Table>
+
+            <div className="px-4 py-2.5 bg-zinc-50/80 border-t border-zinc-200 flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-600">
+              <span>
+                <strong>{filteredMovimientos.length}</strong> movimiento(s) en vista
+              </span>
+              <div className="flex items-center gap-4 tabular-nums">
+                <span className="text-emerald-700 font-semibold">
+                  Ingresos: +{formatCLP(resumenFiltrado.ingresos)}
+                </span>
+                <span className="text-rose-600 font-semibold">
+                  Egresos: -{formatCLP(resumenFiltrado.egresos)}
+                </span>
+                <span className="font-bold text-zinc-900">
+                  Neto: {formatCLP(resumenFiltrado.neto)}
+                </span>
+              </div>
+            </div>
           </div>
         </>
       )}
