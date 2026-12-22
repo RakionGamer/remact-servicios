@@ -708,7 +708,7 @@ export function ProyectoFormModal({
             </div>
           </div>
 
-          <DialogFooter className="px-6 py-3.5 border-t border-zinc-200 bg-zinc-50/70 shrink-0 flex flex-row items-center justify-end gap-2">
+          <DialogFooter className="mx-0 mb-0 px-6 py-3.5 border-t border-zinc-200 bg-zinc-50/70 shrink-0 flex flex-row items-center justify-end gap-2">
             <Button
               type="button"
               variant="outline"

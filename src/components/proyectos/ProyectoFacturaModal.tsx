@@ -334,7 +334,7 @@ export function ProyectoFacturaModal({
             </div>
           </div>
 
-          <DialogFooter className="px-6 py-4 border-t bg-zinc-50/70 shrink-0 flex flex-row justify-end gap-2">
+          <DialogFooter className="mx-0 mb-0 px-6 py-4 border-t bg-zinc-50/70 shrink-0 flex flex-row justify-end gap-2">
             <Button
               type="button"
               variant="outline"
