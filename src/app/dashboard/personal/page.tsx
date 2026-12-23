@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import { redirect } from 'next/navigation';
 import { getCurrentUserAuth } from '@/actions/auth';
 import { getPersonal, getUsuariosParaVincular } from '@/actions/personal';
@@ -6,6 +7,13 @@ import { PersonalTable } from '@/components/personal/PersonalTable';
 import { SearchInput } from '@/components/ui/search-input';
 
 export const dynamic = 'force-dynamic';
+
+function normalizeText(text?: string | null): string {
+  return (text || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+}
 
 export default async function PersonalPage({ searchParams }: { searchParams: Promise<any> }) {
   const auth = await getCurrentUserAuth();
@@ -17,7 +25,7 @@ export default async function PersonalPage({ searchParams }: { searchParams: Pro
   }
 
   const params = await searchParams;
-  const query = (params?.q || '').trim().toLowerCase();
+  const query = normalizeText((params?.q || '').trim());
 
   const [personalRes, usuariosRes] = await Promise.all([
     getPersonal(),
@@ -30,11 +38,12 @@ export default async function PersonalPage({ searchParams }: { searchParams: Pro
   if (query) {
     personal = personal.filter(
       (p) =>
-        p.nombre.toLowerCase().includes(query) ||
-        (p.telefono || '').toLowerCase().includes(query) ||
-        (p.correo || '').toLowerCase().includes(query) ||
-        (p.direccion || '').toLowerCase().includes(query) ||
-        (p.usuario_nombre || '').toLowerCase().includes(query)
+        normalizeText(p.nombre).includes(query) ||
+        normalizeText(p.telefono).includes(query) ||
+        normalizeText(p.correo).includes(query) ||
+        normalizeText(p.direccion).includes(query) ||
+        normalizeText(p.cuenta_pagar).includes(query) ||
+        normalizeText(p.usuario_nombre).includes(query)
     );
   }
 
@@ -55,8 +64,19 @@ export default async function PersonalPage({ searchParams }: { searchParams: Pro
       </div>
 
       <div className="flex items-center">
-        <SearchInput placeholder="Buscar por nombre, TLF, correo, dirección o usuario..." className="sm:w-96" />
+        <Suspense fallback={<div className="h-10 w-full sm:w-96 rounded-md bg-zinc-100 animate-pulse" />}>
+          <SearchInput
+            placeholder="Buscar por nombre, teléfono, correo, dirección o usuario..."
+            className="sm:w-96"
+          />
+        </Suspense>
       </div>
+
+      {!personalRes.success && (
+        <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+          No se pudo cargar el listado de personal ({personalRes.error || 'verifica que la tabla personal exista en la base de datos'}).
+        </div>
+      )}
 
       <PersonalTable
         initialPersonal={personal}

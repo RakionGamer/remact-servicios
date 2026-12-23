@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import {
   Select,
   SelectContent,
@@ -38,6 +39,15 @@ interface PersonalFormModalProps {
   trigger?: React.ReactNode;
 }
 
+function extractPhoneDigits(raw?: string | null): string {
+  if (!raw) return '';
+  let digits = raw.replace(/\D/g, '');
+  if (digits.startsWith('56') && digits.length > 9) {
+    digits = digits.slice(2);
+  }
+  return digits.slice(0, 9);
+}
+
 export function PersonalFormModal({ personal, usuarios, trigger }: PersonalFormModalProps) {
   const isEditing = Boolean(personal);
   const router = useRouter();
@@ -49,9 +59,10 @@ export function PersonalFormModal({ personal, usuarios, trigger }: PersonalFormM
     personal?.usuario_id ? String(personal.usuario_id) : 'NONE'
   );
   const [nombre, setNombre] = useState(personal?.nombre || '');
-  const [telefono, setTelefono] = useState(personal?.telefono || '');
+  const [telefonoDigits, setTelefonoDigits] = useState(extractPhoneDigits(personal?.telefono));
   const [correo, setCorreo] = useState(personal?.correo || '');
   const [direccion, setDireccion] = useState(personal?.direccion || '');
+  const [cuentaPagar, setCuentaPagar] = useState(personal?.cuenta_pagar || '');
   const [sueldoDiario, setSueldoDiario] = useState(
     personal ? String(personal.sueldo_diario ?? 0) : ''
   );
@@ -66,9 +77,10 @@ export function PersonalFormModal({ personal, usuarios, trigger }: PersonalFormM
   const resetForm = () => {
     setUsuarioId(personal?.usuario_id ? String(personal.usuario_id) : 'NONE');
     setNombre(personal?.nombre || '');
-    setTelefono(personal?.telefono || '');
+    setTelefonoDigits(extractPhoneDigits(personal?.telefono));
     setCorreo(personal?.correo || '');
     setDireccion(personal?.direccion || '');
+    setCuentaPagar(personal?.cuenta_pagar || '');
     setSueldoDiario(personal ? String(personal.sueldo_diario ?? 0) : '');
     setSueldoMensual(personal ? String(personal.sueldo_mensual ?? 0) : '');
     setError('');
@@ -81,12 +93,27 @@ export function PersonalFormModal({ personal, usuarios, trigger }: PersonalFormM
     setOpen(nextOpen);
   };
 
+  const handleNombreChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setNombre(e.target.value.replace(/[0-9]/g, ''));
+  };
+
+  const handleTelefonoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    let val = e.target.value.replace(/\D/g, '');
+    if (val.startsWith('56') && val.length > 9) {
+      val = val.slice(2);
+    }
+    if (val.length > 0 && !val.startsWith('9')) {
+      return;
+    }
+    setTelefonoDigits(val.slice(0, 9));
+  };
+
   const handleUsuarioChange = (val: string) => {
     setUsuarioId(val);
     if (val !== 'NONE' && !isEditing) {
       const selected = usuarios.find((u) => String(u.id) === val);
       if (selected) {
-        if (!nombre.trim()) setNombre(selected.nombre);
+        if (!nombre.trim()) setNombre(selected.nombre.replace(/[0-9]/g, ''));
         if (!correo.trim()) setCorreo(selected.email);
       }
     }
@@ -97,12 +124,15 @@ export function PersonalFormModal({ personal, usuarios, trigger }: PersonalFormM
     setLoading(true);
     setError('');
 
+    const formattedTelefono = telefonoDigits ? `+56${telefonoDigits}` : null;
+
     const payload = {
       usuario_id: usuarioId !== 'NONE' ? Number(usuarioId) : null,
-      nombre,
-      telefono,
-      correo,
-      direccion,
+      nombre: nombre.trim(),
+      telefono: formattedTelefono,
+      correo: correo.trim() || null,
+      direccion: direccion.trim() || null,
+      cuenta_pagar: cuentaPagar.trim() || null,
       sueldo_diario: Number(sueldoDiario || 0),
       sueldo_mensual: Number(sueldoMensual || 0),
     };
@@ -112,7 +142,7 @@ export function PersonalFormModal({ personal, usuarios, trigger }: PersonalFormM
       : await createPersonal(payload);
 
     if (res.success) {
-      toast.success(isEditing ? 'Ficha de personal actualizada' : 'Personal registrado correctamente');
+      toast.success(isEditing ? 'Personal actualizado correctamente' : 'Personal registrado correctamente');
       setOpen(false);
       router.refresh();
     } else {
@@ -141,10 +171,10 @@ export function PersonalFormModal({ personal, usuarios, trigger }: PersonalFormM
       <DialogContent className="sm:max-w-[540px] p-6 bg-white">
         <DialogHeader className="mb-3">
           <DialogTitle className="text-xl">
-            {isEditing ? 'Editar Personal' : 'Registrar Personal'}
+            {isEditing ? 'Editar Personal' : 'Nuevo Personal'}
           </DialogTitle>
           <DialogDescription>
-            Completa los datos de contacto, sueldos independientes y vincula un usuario del sistema si corresponde.
+            Registra los datos de contacto, sueldos independientes y vincula una cuenta de usuario si corresponde.
           </DialogDescription>
         </DialogHeader>
 
@@ -163,7 +193,7 @@ export function PersonalFormModal({ personal, usuarios, trigger }: PersonalFormM
                   const meta = getRoleMeta(u.rol);
                   return (
                     <SelectItem key={u.id} value={String(u.id)}>
-                      {u.nombre} ({meta.label}) — {u.email}
+                      {u.nombre} ({meta.label})
                     </SelectItem>
                   );
                 })}
@@ -173,11 +203,11 @@ export function PersonalFormModal({ personal, usuarios, trigger }: PersonalFormM
 
           <div className="space-y-1.5">
             <label className="text-sm font-semibold text-zinc-800">
-              Nombre <span className="text-red-500">*</span>
+              Nombre completo <span className="text-red-500">*</span>
             </label>
             <Input
               value={nombre}
-              onChange={(e) => setNombre(e.target.value)}
+              onChange={handleNombreChange}
               required
               placeholder="Ej: Carlos Soto"
               className="h-10"
@@ -186,17 +216,25 @@ export function PersonalFormModal({ personal, usuarios, trigger }: PersonalFormM
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <label className="text-sm font-semibold text-zinc-800">TLF (Teléfono)</label>
-              <Input
-                value={telefono}
-                onChange={(e) => setTelefono(e.target.value)}
-                placeholder="+56 9 1234 5678"
-                className="h-10"
-              />
+              <label className="text-sm font-semibold text-zinc-800">Teléfono</label>
+              <div className="flex items-center">
+                <span className="inline-flex items-center px-3 h-10 rounded-l-md border border-r-0 border-zinc-200 bg-zinc-50 text-xs font-medium text-zinc-600">
+                  +56
+                </span>
+                <Input
+                  type="tel"
+                  inputMode="numeric"
+                  value={telefonoDigits}
+                  onChange={handleTelefonoChange}
+                  placeholder="912345678"
+                  maxLength={9}
+                  className="h-10 rounded-l-none tabular-nums"
+                />
+              </div>
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-sm font-semibold text-zinc-800">Correo</label>
+              <label className="text-sm font-semibold text-zinc-800">Correo electrónico</label>
               <Input
                 type="email"
                 value={correo}
@@ -212,14 +250,25 @@ export function PersonalFormModal({ personal, usuarios, trigger }: PersonalFormM
             <Input
               value={direccion}
               onChange={(e) => setDireccion(e.target.value)}
-              placeholder="Av. Principal 123, Comuna"
+              placeholder="Ej: Av. Principal 123, Comuna"
               className="h-10"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-sm font-semibold text-zinc-800">Cuenta a pagar</label>
+            <Textarea
+              value={cuentaPagar}
+              onChange={(e) => setCuentaPagar(e.target.value)}
+              placeholder="Ej: Banco Estado - CuentaRUT 12.345.678-9 / correo@transferencia.cl"
+              rows={2}
+              className="resize-none"
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <label className="text-sm font-semibold text-zinc-800">Sueldo Diario (CLP)</label>
+              <label className="text-sm font-semibold text-zinc-800">Sueldo diario (CLP)</label>
               <Input
                 type="number"
                 min="0"
@@ -232,7 +281,7 @@ export function PersonalFormModal({ personal, usuarios, trigger }: PersonalFormM
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-sm font-semibold text-zinc-800">Sueldo Mensual (CLP)</label>
+              <label className="text-sm font-semibold text-zinc-800">Sueldo mensual (CLP)</label>
               <Input
                 type="number"
                 min="0"
@@ -257,7 +306,7 @@ export function PersonalFormModal({ personal, usuarios, trigger }: PersonalFormM
             </Button>
             <Button type="submit" disabled={loading}>
               {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              {isEditing ? 'Guardar Cambios' : 'Registrar Personal'}
+              {isEditing ? 'Guardar Cambios' : 'Guardar Personal'}
             </Button>
           </div>
         </form>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Table,
@@ -24,7 +24,7 @@ import { deletePersonal, PersonalRecord } from '@/actions/personal';
 import { PersonalFormModal } from './PersonalFormModal';
 import { getRoleMeta } from '@/lib/permisos';
 import { formatCLP } from '@/types/proyectos';
-import { Link2, Loader2, Mail, MapPin, Phone, Trash2 } from 'lucide-react';
+import { CreditCard, Link2, Loader2, Mail, MapPin, Phone, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 
 interface UsuarioOption {
@@ -42,6 +42,15 @@ interface PersonalTableProps {
   canDelete: boolean;
 }
 
+function formatTelefonoDisplay(telefono?: string | null): string {
+  if (!telefono) return '—';
+  const digits = telefono.replace(/\D/g, '');
+  if (digits.length === 11 && digits.startsWith('569')) {
+    return `+56 9 ${digits.slice(3, 7)} ${digits.slice(7)}`;
+  }
+  return telefono;
+}
+
 export function PersonalTable({
   initialPersonal,
   usuarios,
@@ -49,8 +58,13 @@ export function PersonalTable({
   canDelete,
 }: PersonalTableProps) {
   const router = useRouter();
+  const [personalList, setPersonalList] = useState<PersonalRecord[]>(initialPersonal);
   const [deleteId, setDeleteId] = useState<number | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+
+  useEffect(() => {
+    setPersonalList(initialPersonal);
+  }, [initialPersonal]);
 
   const handleConfirmDelete = async () => {
     if (deleteId === null) return;
@@ -58,6 +72,7 @@ export function PersonalTable({
     const res = await deletePersonal(deleteId);
     if (res.success) {
       toast.success('Registro de personal eliminado');
+      setPersonalList((prev) => prev.filter((item) => item.id !== deleteId));
       setDeleteId(null);
       router.refresh();
     } else {
@@ -71,8 +86,8 @@ export function PersonalTable({
       <div className="space-y-4">
         {/* Vista Móvil */}
         <div className="md:hidden space-y-4">
-          {initialPersonal.length > 0 ? (
-            initialPersonal.map((p) => (
+          {personalList.length > 0 ? (
+            personalList.map((p) => (
               <div key={p.id} className="bg-white rounded-xl border border-zinc-200 shadow-sm p-5 space-y-3">
                 <div className="flex justify-between items-start gap-3">
                   <div>
@@ -93,7 +108,7 @@ export function PersonalTable({
                   {p.telefono && (
                     <div className="flex items-center gap-1.5">
                       <Phone className="w-3.5 h-3.5 text-zinc-400" />
-                      <span>{p.telefono}</span>
+                      <span>{formatTelefonoDisplay(p.telefono)}</span>
                     </div>
                   )}
                   {p.correo && (
@@ -108,17 +123,23 @@ export function PersonalTable({
                       <span>{p.direccion}</span>
                     </div>
                   )}
+                  {p.cuenta_pagar && (
+                    <div className="flex items-start gap-1.5">
+                      <CreditCard className="w-3.5 h-3.5 text-zinc-400 mt-0.5 shrink-0" />
+                      <span className="whitespace-pre-line">{p.cuenta_pagar}</span>
+                    </div>
+                  )}
                 </div>
 
                 <div className="grid grid-cols-2 gap-3 pt-2 border-t border-zinc-100 text-sm">
                   <div>
-                    <span className="text-xs text-zinc-500 block">Sueldo Diario</span>
+                    <span className="text-xs text-zinc-500 block">Sueldo diario</span>
                     <span className="font-semibold text-zinc-900 tabular-nums">
                       {formatCLP(p.sueldo_diario)}
                     </span>
                   </div>
                   <div>
-                    <span className="text-xs text-zinc-500 block">Sueldo Mensual</span>
+                    <span className="text-xs text-zinc-500 block">Sueldo mensual</span>
                     <span className="font-semibold text-emerald-700 tabular-nums">
                       {formatCLP(p.sueldo_mensual)}
                     </span>
@@ -155,9 +176,10 @@ export function PersonalTable({
             <TableHeader>
               <TableRow>
                 <TableHead>Nombre</TableHead>
-                <TableHead>TLF</TableHead>
+                <TableHead>Teléfono</TableHead>
                 <TableHead>Correo</TableHead>
                 <TableHead>Dirección</TableHead>
+                <TableHead>Cuenta a pagar</TableHead>
                 <TableHead className="text-right">Sueldo Diario</TableHead>
                 <TableHead className="text-right">Sueldo Mensual</TableHead>
                 <TableHead>Usuario Vinculado</TableHead>
@@ -165,17 +187,24 @@ export function PersonalTable({
               </TableRow>
             </TableHeader>
             <TableBody>
-              {initialPersonal.length > 0 ? (
-                initialPersonal.map((p) => {
+              {personalList.length > 0 ? (
+                personalList.map((p) => {
                   const roleMeta = p.usuario_rol ? getRoleMeta(p.usuario_rol) : null;
                   return (
                     <TableRow key={p.id}>
                       <TableCell className="font-medium text-zinc-900">{p.nombre}</TableCell>
-                      <TableCell className="text-zinc-600">{p.telefono || '—'}</TableCell>
+                      <TableCell className="text-zinc-600 tabular-nums">
+                        {formatTelefonoDisplay(p.telefono)}
+                      </TableCell>
                       <TableCell className="text-zinc-600">{p.correo || '—'}</TableCell>
-                      <TableCell className="max-w-[220px]">
+                      <TableCell className="max-w-[200px]">
                         <span className="truncate block text-zinc-600" title={p.direccion || undefined}>
                           {p.direccion || '—'}
+                        </span>
+                      </TableCell>
+                      <TableCell className="max-w-[220px]">
+                        <span className="truncate block text-zinc-600" title={p.cuenta_pagar || undefined}>
+                          {p.cuenta_pagar || '—'}
                         </span>
                       </TableCell>
                       <TableCell className="text-right font-medium tabular-nums">
@@ -230,7 +259,7 @@ export function PersonalTable({
                 })
               ) : (
                 <TableRow>
-                  <TableCell colSpan={canEdit || canDelete ? 8 : 7} className="h-24 text-center text-muted-foreground">
+                  <TableCell colSpan={canEdit || canDelete ? 9 : 8} className="h-24 text-center text-muted-foreground">
                     No hay personal registrado.
                   </TableCell>
                 </TableRow>

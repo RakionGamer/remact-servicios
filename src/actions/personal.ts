@@ -11,6 +11,7 @@ export interface PersonalRecord {
   telefono: string | null;
   correo: string | null;
   direccion: string | null;
+  cuenta_pagar: string | null;
   sueldo_diario: number;
   sueldo_mensual: number;
   activo: boolean;
@@ -51,6 +52,7 @@ export async function getPersonal() {
       telefono: r.telefono ? String(r.telefono) : null,
       correo: r.correo ? String(r.correo) : null,
       direccion: r.direccion ? String(r.direccion) : null,
+      cuenta_pagar: r.cuenta_pagar ? String(r.cuenta_pagar) : null,
       sueldo_diario: Number(r.sueldo_diario || 0),
       sueldo_mensual: Number(r.sueldo_mensual || 0),
       activo: Boolean(r.activo),
@@ -102,6 +104,7 @@ export async function createPersonal(data: {
   telefono?: string | null;
   correo?: string | null;
   direccion?: string | null;
+  cuenta_pagar?: string | null;
   sueldo_diario: number;
   sueldo_mensual: number;
 }) {
@@ -129,14 +132,15 @@ export async function createPersonal(data: {
     }
 
     const [result] = await pool.query(
-      `INSERT INTO personal (usuario_id, nombre, telefono, correo, direccion, sueldo_diario, sueldo_mensual)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO personal (usuario_id, nombre, telefono, correo, direccion, cuenta_pagar, sueldo_diario, sueldo_mensual)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         usuarioId,
         nombre,
         data.telefono?.trim() || null,
         data.correo?.trim() || null,
         data.direccion?.trim() || null,
+        data.cuenta_pagar?.trim() || null,
         sueldoDiario,
         sueldoMensual,
       ]
@@ -159,6 +163,7 @@ export async function updatePersonal(
     telefono?: string | null;
     correo?: string | null;
     direccion?: string | null;
+    cuenta_pagar?: string | null;
     sueldo_diario: number;
     sueldo_mensual: number;
   }
@@ -188,7 +193,7 @@ export async function updatePersonal(
 
     await pool.query(
       `UPDATE personal
-       SET usuario_id = ?, nombre = ?, telefono = ?, correo = ?, direccion = ?, sueldo_diario = ?, sueldo_mensual = ?
+       SET usuario_id = ?, nombre = ?, telefono = ?, correo = ?, direccion = ?, cuenta_pagar = ?, sueldo_diario = ?, sueldo_mensual = ?
        WHERE id = ?`,
       [
         usuarioId,
@@ -196,6 +201,7 @@ export async function updatePersonal(
         data.telefono?.trim() || null,
         data.correo?.trim() || null,
         data.direccion?.trim() || null,
+        data.cuenta_pagar?.trim() || null,
         sueldoDiario,
         sueldoMensual,
         id,

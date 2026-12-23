@@ -24,6 +24,7 @@ export interface UserPermissions {
   flujo: { ver: boolean; crear: boolean; editar: boolean; eliminar: boolean };
   informes: { ver: boolean; crear: boolean; editar: boolean; eliminar: boolean };
   personal: { ver: boolean; crear: boolean; editar: boolean; eliminar: boolean };
+  nominas: { ver: boolean; crear: boolean; editar: boolean; eliminar: boolean };
   configuracion: { ver: boolean; editar_empresa: boolean };
 }
 
@@ -82,6 +83,7 @@ export const PERMISOS_MATRIZ_CONFIG: MatrixRowConfig[] = [
   { modulo: 'flujo', label: 'Flujo de Caja', hasCrear: true, hasEditar: true, hasEliminar: true },
   { modulo: 'informes', label: 'Informes', hasCrear: true, hasEditar: true, hasEliminar: true },
   { modulo: 'personal', label: 'Personal', hasCrear: true, hasEditar: true, hasEliminar: true },
+  { modulo: 'nominas', label: 'Nóminas', hasCrear: true, hasEditar: true, hasEliminar: true },
   {
     modulo: 'configuracion',
     label: 'Configuración',
@@ -107,6 +109,7 @@ export const FULL_PERMISSIONS: UserPermissions = {
   flujo: { ver: true, crear: true, editar: true, eliminar: true },
   informes: { ver: true, crear: true, editar: true, eliminar: true },
   personal: { ver: true, crear: true, editar: true, eliminar: true },
+  nominas: { ver: true, crear: true, editar: true, eliminar: true },
   configuracion: { ver: true, editar_empresa: true },
 };
 
@@ -133,6 +136,7 @@ export function getDefaultPermissionsForRole(rol: string): UserPermissions {
         flujo: { ver: true, crear: true, editar: true, eliminar: false },
         informes: { ver: true, crear: true, editar: true, eliminar: true },
         personal: { ver: true, crear: true, editar: true, eliminar: false },
+        nominas: { ver: true, crear: true, editar: true, eliminar: false },
         configuracion: { ver: true, editar_empresa: false },
       };
     case 'VENDEDOR':
@@ -154,6 +158,7 @@ export function getDefaultPermissionsForRole(rol: string): UserPermissions {
         flujo: { ver: false, crear: false, editar: false, eliminar: false },
         informes: { ver: true, crear: true, editar: true, eliminar: false },
         personal: { ver: false, crear: false, editar: false, eliminar: false },
+        nominas: { ver: false, crear: false, editar: false, eliminar: false },
         configuracion: { ver: true, editar_empresa: false },
       };
     case 'EMPLEADO':
@@ -182,6 +187,7 @@ export function getDefaultPermissionsForRole(rol: string): UserPermissions {
         flujo: { ver: false, crear: false, editar: false, eliminar: false },
         informes: { ver: false, crear: false, editar: false, eliminar: false },
         personal: { ver: false, crear: false, editar: false, eliminar: false },
+        nominas: { ver: false, crear: false, editar: false, eliminar: false },
         configuracion: { ver: true, editar_empresa: false },
       };
   }
