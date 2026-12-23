@@ -28,7 +28,7 @@ async function checkNominasPermission(action: 'ver' | 'crear' | 'editar' | 'elim
 async function recalculateDetalle(detalleId: number) {
   const [detalleRows] = await pool.query(
     `SELECT d.id, d.nomina_id, d.sueldo_diario_snapshot, d.sueldo_mensual_snapshot,
-            n.tipo, n.modo_mensual
+            n.tipo, n.modo_mensual, n.fecha_inicio, n.fecha_fin
      FROM nomina_detalles d
      INNER JOIN nominas n ON n.id = d.nomina_id
      WHERE d.id = ?
@@ -46,8 +46,9 @@ async function recalculateDetalle(detalleId: number) {
        COALESCE(SUM(monto_horas_extras), 0) AS total_horas_extras_monto,
        COALESCE(SUM(adicional), 0) AS total_adicional
      FROM nomina_asistencia_diaria
-     WHERE nomina_detalle_id = ?`,
-    [detalleId]
+     WHERE nomina_detalle_id = ?
+       AND fecha BETWEEN ? AND ?`,
+    [detalleId, toInputDate(detalle.fecha_inicio), toInputDate(detalle.fecha_fin)]
   );
 
   const agg = (aggRows as any[])[0] || {};
@@ -520,6 +521,96 @@ export async function updateNominaEstado(nominaId: number, estado: NominaEstado)
     revalidatePath('/dashboard/nominas');
     return { success: true };
   } catch (error: any) {
+    return { success: false, error: error.message };
+  }
+}
+
+export async function bulkSaveAsistencia(
+  nominaId: number,
+  updates: { detalleId: number; fecha: string; asistio: boolean }[]
+) {
+  try {
+    const auth = await checkNominasPermission('editar');
+    if (!auth.authorized) {
+      return { success: false, error: 'No tienes permiso para editar nóminas' };
+    }
+
+    if (!updates || updates.length === 0) {
+      return { success: true };
+    }
+
+    const touchedDetalles = new Set<number>();
+
+    for (const item of updates) {
+      const asistio = item.asistio ? 1 : 0;
+      await pool.query(
+        `INSERT INTO nomina_asistencia_diaria (
+          nomina_detalle_id, fecha, asistio, horas_extras, monto_horas_extras, adicional
+        ) VALUES (?, ?, ?, 0, 0, 0)
+        ON DUPLICATE KEY UPDATE
+          asistio = VALUES(asistio)`,
+        [item.detalleId, item.fecha, asistio]
+      );
+      touchedDetalles.add(item.detalleId);
+    }
+
+    for (const detId of touchedDetalles) {
+      await recalculateDetalle(detId);
+    }
+
+    revalidatePath(`/dashboard/nominas/${nominaId}`);
+    revalidatePath('/dashboard/nominas');
+    return { success: true };
+  } catch (error: any) {
+    console.error('Error en bulkSaveAsistencia:', error);
+    return { success: false, error: error.message };
+  }
+}
+
+export async function updateNominaPeriodo(
+  nominaId: number,
+  data: {
+    titulo: string;
+    fecha_inicio: string;
+    fecha_fin: string;
+    notas?: string | null;
+  }
+) {
+  try {
+    const auth = await checkNominasPermission('editar');
+    if (!auth.authorized) {
+      return { success: false, error: 'No tienes permiso para editar nóminas' };
+    }
+
+    const titulo = (data.titulo || '').trim();
+    const fechaInicio = (data.fecha_inicio || '').trim();
+    const fechaFin = (data.fecha_fin || '').trim();
+
+    if (!titulo) return { success: false, error: 'El título es obligatorio' };
+    if (!fechaInicio || !fechaFin) {
+      return { success: false, error: 'Las fechas de inicio y término son obligatorias' };
+    }
+    if (fechaInicio > fechaFin) {
+      return { success: false, error: 'La fecha de inicio no puede ser posterior al término' };
+    }
+
+    await pool.query(
+      'UPDATE nominas SET titulo = ?, fecha_inicio = ?, fecha_fin = ?, notas = ? WHERE id = ?',
+      [titulo, fechaInicio, fechaFin, data.notas?.trim() || null, nominaId]
+    );
+
+    const [detRows] = await pool.query('SELECT id FROM nomina_detalles WHERE nomina_id = ?', [
+      nominaId,
+    ]);
+    for (const d of detRows as any[]) {
+      await recalculateDetalle(Number(d.id));
+    }
+
+    revalidatePath(`/dashboard/nominas/${nominaId}`);
+    revalidatePath('/dashboard/nominas');
+    return { success: true };
+  } catch (error: any) {
+    console.error('Error updating nomina periodo:', error);
     return { success: false, error: error.message };
   }
 }
