@@ -200,37 +200,37 @@ export function NominaFormModal({ personalList }: NominaFormModalProps) {
               </Select>
             </div>
 
-            {tipo === 'MENSUAL' && (
-              <div className="space-y-1.5">
-                <label className="text-sm font-semibold text-zinc-800">Cálculo mensual</label>
-                <Select
-                  value={modoMensual}
-                  onValueChange={(v) => setModoMensual(v as NominaModoMensual)}
-                >
-                  <SelectTrigger className="h-10 bg-white">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="POR_DIA">Por días trabajados (Días × Sueldo diario)</SelectItem>
-                    <SelectItem value="FIJO">Sueldo mensual fijo + extras</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            )}
+            <div className="space-y-1.5">
+              <label className="text-sm font-semibold text-zinc-800">
+                Título del período <span className="text-red-500">*</span>
+              </label>
+              <Input
+                value={titulo}
+                onChange={(e) => setTitulo(e.target.value)}
+                required
+                placeholder="Ej: Semana 14/12 al 20/12"
+                className="h-10"
+              />
+            </div>
           </div>
 
-          <div className="space-y-1.5">
-            <label className="text-sm font-semibold text-zinc-800">
-              Título del período <span className="text-red-500">*</span>
-            </label>
-            <Input
-              value={titulo}
-              onChange={(e) => setTitulo(e.target.value)}
-              required
-              placeholder="Ej: Semana 14/12 al 20/12"
-              className="h-10"
-            />
-          </div>
+          {tipo === 'MENSUAL' && (
+            <div className="space-y-1.5">
+              <label className="text-sm font-semibold text-zinc-800">Cálculo mensual</label>
+              <Select
+                value={modoMensual}
+                onValueChange={(v) => setModoMensual(v as NominaModoMensual)}
+              >
+                <SelectTrigger className="h-10 bg-white">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="POR_DIA">Por días trabajados (Días × Sueldo diario)</SelectItem>
+                  <SelectItem value="FIJO">Sueldo mensual fijo + extras</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
