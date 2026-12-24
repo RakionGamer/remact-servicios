@@ -22,6 +22,7 @@ import {
 } from '@/components/ui/select';
 import { createPersonal, PersonalRecord, updatePersonal } from '@/actions/personal';
 import { getRoleMeta } from '@/lib/permisos';
+import { formatCLPInput, parseCLPInput } from '@/lib/utils';
 import { Loader2, Pencil, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -64,10 +65,10 @@ export function PersonalFormModal({ personal, usuarios, trigger }: PersonalFormM
   const [direccion, setDireccion] = useState(personal?.direccion || '');
   const [cuentaPagar, setCuentaPagar] = useState(personal?.cuenta_pagar || '');
   const [sueldoDiario, setSueldoDiario] = useState(
-    personal ? String(personal.sueldo_diario ?? 0) : ''
+    personal?.sueldo_diario ? formatCLPInput(Math.round(personal.sueldo_diario)) : ''
   );
   const [sueldoMensual, setSueldoMensual] = useState(
-    personal ? String(personal.sueldo_mensual ?? 0) : ''
+    personal?.sueldo_mensual ? formatCLPInput(Math.round(personal.sueldo_mensual)) : ''
   );
 
   const availableUsers = usuarios.filter(
@@ -81,8 +82,12 @@ export function PersonalFormModal({ personal, usuarios, trigger }: PersonalFormM
     setCorreo(personal?.correo || '');
     setDireccion(personal?.direccion || '');
     setCuentaPagar(personal?.cuenta_pagar || '');
-    setSueldoDiario(personal ? String(personal.sueldo_diario ?? 0) : '');
-    setSueldoMensual(personal ? String(personal.sueldo_mensual ?? 0) : '');
+    setSueldoDiario(
+      personal?.sueldo_diario ? formatCLPInput(Math.round(personal.sueldo_diario)) : ''
+    );
+    setSueldoMensual(
+      personal?.sueldo_mensual ? formatCLPInput(Math.round(personal.sueldo_mensual)) : ''
+    );
     setError('');
   };
 
@@ -133,8 +138,8 @@ export function PersonalFormModal({ personal, usuarios, trigger }: PersonalFormM
       correo: correo.trim() || null,
       direccion: direccion.trim() || null,
       cuenta_pagar: cuentaPagar.trim() || null,
-      sueldo_diario: Number(sueldoDiario || 0),
-      sueldo_mensual: Number(sueldoMensual || 0),
+      sueldo_diario: parseCLPInput(sueldoDiario),
+      sueldo_mensual: parseCLPInput(sueldoMensual),
     };
 
     const res = isEditing && personal
@@ -270,11 +275,10 @@ export function PersonalFormModal({ personal, usuarios, trigger }: PersonalFormM
             <div className="space-y-1.5">
               <label className="text-sm font-semibold text-zinc-800">Sueldo diario (CLP)</label>
               <Input
-                type="number"
-                min="0"
-                step="1"
+                type="text"
+                inputMode="numeric"
                 value={sueldoDiario}
-                onChange={(e) => setSueldoDiario(e.target.value)}
+                onChange={(e) => setSueldoDiario(formatCLPInput(e.target.value))}
                 placeholder="0"
                 className="h-10 tabular-nums"
               />
@@ -283,11 +287,10 @@ export function PersonalFormModal({ personal, usuarios, trigger }: PersonalFormM
             <div className="space-y-1.5">
               <label className="text-sm font-semibold text-zinc-800">Sueldo mensual (CLP)</label>
               <Input
-                type="number"
-                min="0"
-                step="1"
+                type="text"
+                inputMode="numeric"
                 value={sueldoMensual}
-                onChange={(e) => setSueldoMensual(e.target.value)}
+                onChange={(e) => setSueldoMensual(formatCLPInput(e.target.value))}
                 placeholder="0"
                 className="h-10 tabular-nums"
               />

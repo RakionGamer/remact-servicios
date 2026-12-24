@@ -7,7 +7,7 @@ ALTER TABLE personal
 CREATE TABLE IF NOT EXISTS nominas (
     id INT AUTO_INCREMENT PRIMARY KEY,
     titulo VARCHAR(255) NOT NULL,
-    tipo ENUM('SEMANAL', 'MENSUAL') NOT NULL DEFAULT 'SEMANAL',
+    tipo ENUM('SEMANAL', 'MENSUAL', 'CONTRATO') NOT NULL DEFAULT 'SEMANAL',
     modo_mensual ENUM('FIJO', 'POR_DIA') NOT NULL DEFAULT 'POR_DIA',
     fecha_inicio DATE NOT NULL,
     fecha_fin DATE NOT NULL,
@@ -34,7 +34,9 @@ CREATE TABLE IF NOT EXISTS nomina_detalles (
     total_horas_extras_qty DECIMAL(8,2) NOT NULL DEFAULT 0,
     total_horas_extras_monto DECIMAL(12,2) NOT NULL DEFAULT 0,
     total_adicional DECIMAL(12,2) NOT NULL DEFAULT 0,
+    monto_contrato DECIMAL(12,2) NOT NULL DEFAULT 0,
     total_pagar DECIMAL(12,2) NOT NULL DEFAULT 0,
+    monto_pagado DECIMAL(12,2) NOT NULL DEFAULT 0,
     pagado TINYINT(1) NOT NULL DEFAULT 0,
     fecha_pago DATE NULL,
     banco_pago VARCHAR(50) NULL,
@@ -59,4 +61,18 @@ CREATE TABLE IF NOT EXISTS nomina_asistencia_diaria (
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     UNIQUE KEY uk_detalle_fecha (nomina_detalle_id, fecha),
     FOREIGN KEY (nomina_detalle_id) REFERENCES nomina_detalles(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS nomina_pagos (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    nomina_detalle_id INT NOT NULL,
+    monto DECIMAL(12,2) NOT NULL,
+    fecha_pago DATE NOT NULL,
+    banco VARCHAR(50) NOT NULL DEFAULT 'SANTANDER',
+    nota TEXT NULL,
+    flujo_movimiento_id INT NULL,
+    creado_por INT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (nomina_detalle_id) REFERENCES nomina_detalles(id) ON DELETE CASCADE,
+    FOREIGN KEY (creado_por) REFERENCES usuarios(id) ON DELETE SET NULL
 );

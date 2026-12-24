@@ -1,4 +1,4 @@
-export type NominaTipo = 'SEMANAL' | 'MENSUAL';
+export type NominaTipo = 'SEMANAL' | 'MENSUAL' | 'CONTRATO';
 export type NominaModoMensual = 'FIJO' | 'POR_DIA';
 export type NominaEstado = 'BORRADOR' | 'CERRADA' | 'PAGADA';
 
@@ -29,6 +29,17 @@ export interface NominaAsistenciaRecord {
   nota: string | null;
 }
 
+export interface NominaPagoRecord {
+  id: number;
+  nomina_detalle_id: number;
+  monto: number;
+  fecha_pago: string;
+  banco: string;
+  nota: string | null;
+  flujo_movimiento_id: number | null;
+  created_at?: string;
+}
+
 export interface NominaDetalleRecord {
   id: number;
   nomina_id: number;
@@ -43,12 +54,15 @@ export interface NominaDetalleRecord {
   total_horas_extras_qty: number;
   total_horas_extras_monto: number;
   total_adicional: number;
+  monto_contrato: number;
   total_pagar: number;
+  monto_pagado: number;
   pagado: boolean;
   fecha_pago: string | null;
   banco_pago: string | null;
   flujo_movimiento_id: number | null;
   asistencias: NominaAsistenciaRecord[];
+  pagos: NominaPagoRecord[];
 }
 
 export function enumerateDateRange(startIso: string, endIso: string): string[] {

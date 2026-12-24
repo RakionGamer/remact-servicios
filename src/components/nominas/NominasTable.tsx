@@ -67,20 +67,26 @@ export function NominasTable({ initialNominas, canDelete }: NominasTableProps) {
   };
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center gap-2">
-        {(['TODAS', 'SEMANAL', 'MENSUAL'] as const).map((tab) => (
+    <div className="space-y-3">
+      <div className="inline-flex items-center rounded-md border border-zinc-200 bg-zinc-50 p-0.5">
+        {(['TODAS', 'SEMANAL', 'MENSUAL', 'CONTRATO'] as const).map((tab) => (
           <button
             key={tab}
             type="button"
             onClick={() => setFilterTipo(tab)}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
+            className={`px-3 py-1 rounded text-xs font-medium transition-colors ${
               filterTipo === tab
-                ? 'bg-zinc-900 text-white border-zinc-900'
-                : 'bg-white text-zinc-600 border-zinc-200 hover:bg-zinc-50'
+                ? 'bg-white text-zinc-950 shadow-xs'
+                : 'text-zinc-600 hover:text-zinc-950'
             }`}
           >
-            {tab === 'TODAS' ? 'Todas' : tab === 'SEMANAL' ? 'Semanales' : 'Mensuales'}
+            {tab === 'TODAS'
+              ? 'Todas'
+              : tab === 'SEMANAL'
+              ? 'Semanales'
+              : tab === 'MENSUAL'
+              ? 'Mensuales'
+              : 'Contratos'}
           </button>
         ))}
       </div>
@@ -176,14 +182,12 @@ export function NominasTable({ initialNominas, canDelete }: NominasTableProps) {
                       </Link>
                     </TableCell>
                     <TableCell>
-                      <span
-                        className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-semibold border ${
-                          n.tipo === 'SEMANAL'
-                            ? 'bg-sky-50 text-sky-700 border-sky-200'
-                            : 'bg-violet-50 text-violet-700 border-violet-200'
-                        }`}
-                      >
-                        {n.tipo === 'SEMANAL' ? 'Semanal' : 'Mensual'}
+                      <span className="text-xs font-medium text-zinc-600">
+                        {n.tipo === 'SEMANAL'
+                          ? 'Semanal'
+                          : n.tipo === 'MENSUAL'
+                          ? 'Mensual'
+                          : 'Contrato'}
                       </span>
                     </TableCell>
                     <TableCell className="text-zinc-600 text-sm tabular-nums">

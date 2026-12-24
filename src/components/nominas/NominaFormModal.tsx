@@ -106,11 +106,18 @@ export function NominaFormModal({ personalList }: NominaFormModalProps) {
       setTitulo(week.title);
       setFechaInicio(week.start);
       setFechaFin(week.end);
-    } else {
+    } else if (nextTipo === 'MENSUAL') {
       const month = getCurrentMonthRange();
       setTitulo(month.title);
       setFechaInicio(month.start);
       setFechaFin(month.end);
+    } else {
+      const today = new Date();
+      const fmt = today.toISOString().slice(0, 10);
+      const short = `${String(today.getDate()).padStart(2, '0')}/${String(today.getMonth() + 1).padStart(2, '0')}`;
+      setTitulo(`Contrato ${short}`);
+      setFechaInicio(fmt);
+      setFechaFin(fmt);
     }
   };
 
@@ -163,9 +170,9 @@ export function NominaFormModal({ personalList }: NominaFormModalProps) {
       }}
     >
       <DialogTrigger asChild>
-        <Button className="bg-zinc-900 hover:bg-zinc-800 text-white">
+        <Button variant="outline" className="h-9 px-3 text-sm font-medium bg-white">
           <Plus className="w-4 h-4 mr-1.5" />
-          Nueva Nómina
+          Personalizada
         </Button>
       </DialogTrigger>
 
@@ -188,6 +195,7 @@ export function NominaFormModal({ personalList }: NominaFormModalProps) {
                 <SelectContent>
                   <SelectItem value="SEMANAL">Pago Semanal (Lun–Dom)</SelectItem>
                   <SelectItem value="MENSUAL">Pago Mensual</SelectItem>
+                  <SelectItem value="CONTRATO">Por Contrato / Trato</SelectItem>
                 </SelectContent>
               </Select>
             </div>

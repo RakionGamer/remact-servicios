@@ -9,11 +9,12 @@ import {
   NominaDetalleRecord,
   NominaEstado,
   NominaModoMensual,
+  NominaPagoRecord,
   NominaRecord,
   NominaTipo,
 } from '@/types/nominas';
 
-const VALID_TIPOS: NominaTipo[] = ['SEMANAL', 'MENSUAL'];
+const VALID_TIPOS: NominaTipo[] = ['SEMANAL', 'MENSUAL', 'CONTRATO'];
 const VALID_MODOS_MENSUAL: NominaModoMensual[] = ['FIJO', 'POR_DIA'];
 const VALID_ESTADOS: NominaEstado[] = ['BORRADOR', 'CERRADA', 'PAGADA'];
 
@@ -28,7 +29,7 @@ async function checkNominasPermission(action: 'ver' | 'crear' | 'editar' | 'elim
 async function recalculateDetalle(detalleId: number) {
   const [detalleRows] = await pool.query(
     `SELECT d.id, d.nomina_id, d.sueldo_diario_snapshot, d.sueldo_mensual_snapshot,
-            n.tipo, n.modo_mensual, n.fecha_inicio, n.fecha_fin
+            d.monto_contrato, n.tipo, n.modo_mensual, n.fecha_inicio, n.fecha_fin
      FROM nomina_detalles d
      INNER JOIN nominas n ON n.id = d.nomina_id
      WHERE d.id = ?
@@ -59,15 +60,25 @@ async function recalculateDetalle(detalleId: number) {
 
   const sueldoDiario = Number(detalle.sueldo_diario_snapshot || 0);
   const sueldoMensual = Number(detalle.sueldo_mensual_snapshot || 0);
+  const montoContrato = Number(detalle.monto_contrato || 0);
 
   let subtotalSueldo = 0;
-  if (detalle.tipo === 'MENSUAL' && detalle.modo_mensual === 'FIJO') {
+  if (detalle.tipo === 'CONTRATO') {
+    subtotalSueldo = montoContrato;
+  } else if (detalle.tipo === 'MENSUAL' && detalle.modo_mensual === 'FIJO') {
     subtotalSueldo = sueldoMensual;
   } else {
     subtotalSueldo = diasTrabajados * sueldoDiario;
   }
 
   const totalPagar = Math.max(0, subtotalSueldo + totalHorasMonto + totalAdicional);
+
+  const [pagosAgg] = await pool.query(
+    'SELECT COALESCE(SUM(monto), 0) AS monto_pagado FROM nomina_pagos WHERE nomina_detalle_id = ?',
+    [detalleId]
+  );
+  const montoPagado = Number((pagosAgg as any[])[0]?.monto_pagado || 0);
+  const isFullyPaid = totalPagar > 0 && montoPagado >= totalPagar ? 1 : 0;
 
   await pool.query(
     `UPDATE nomina_detalles
@@ -76,7 +87,9 @@ async function recalculateDetalle(detalleId: number) {
          total_horas_extras_qty = ?,
          total_horas_extras_monto = ?,
          total_adicional = ?,
-         total_pagar = ?
+         total_pagar = ?,
+         monto_pagado = ?,
+         pagado = ?
      WHERE id = ?`,
     [
       diasTrabajados,
@@ -85,6 +98,8 @@ async function recalculateDetalle(detalleId: number) {
       totalHorasMonto,
       totalAdicional,
       totalPagar,
+      montoPagado,
+      isFullyPaid,
       detalleId,
     ]
   );
@@ -186,6 +201,7 @@ export async function getNominaById(id: number) {
 
     const detalleIds = (detalleRows as any[]).map((d) => Number(d.id));
     const asistenciasByDetalle = new Map<number, NominaAsistenciaRecord[]>();
+    const pagosByDetalle = new Map<number, NominaPagoRecord[]>();
 
     if (detalleIds.length > 0) {
       const [asistRows] = await pool.query(
@@ -210,6 +226,29 @@ export async function getNominaById(id: number) {
         });
         asistenciasByDetalle.set(detId, list);
       }
+
+      const [pagoRows] = await pool.query(
+        `SELECT * FROM nomina_pagos
+         WHERE nomina_detalle_id IN (?)
+         ORDER BY fecha_pago DESC, id DESC`,
+        [detalleIds]
+      );
+
+      for (const pg of pagoRows as any[]) {
+        const detId = Number(pg.nomina_detalle_id);
+        const list = pagosByDetalle.get(detId) || [];
+        list.push({
+          id: Number(pg.id),
+          nomina_detalle_id: detId,
+          monto: Number(pg.monto || 0),
+          fecha_pago: toInputDate(pg.fecha_pago),
+          banco: String(pg.banco || 'SANTANDER'),
+          nota: pg.nota ? String(pg.nota) : null,
+          flujo_movimiento_id: pg.flujo_movimiento_id ? Number(pg.flujo_movimiento_id) : null,
+          created_at: pg.created_at ? new Date(pg.created_at).toISOString() : undefined,
+        });
+        pagosByDetalle.set(detId, list);
+      }
     }
 
     const detalles: NominaDetalleRecord[] = (detalleRows as any[]).map((d) => ({
@@ -226,12 +265,15 @@ export async function getNominaById(id: number) {
       total_horas_extras_qty: Number(d.total_horas_extras_qty || 0),
       total_horas_extras_monto: Number(d.total_horas_extras_monto || 0),
       total_adicional: Number(d.total_adicional || 0),
+      monto_contrato: Number(d.monto_contrato || 0),
       total_pagar: Number(d.total_pagar || 0),
+      monto_pagado: Number(d.monto_pagado || 0),
       pagado: Boolean(d.pagado),
       fecha_pago: d.fecha_pago ? toInputDate(d.fecha_pago) : null,
       banco_pago: d.banco_pago ? String(d.banco_pago) : null,
       flujo_movimiento_id: d.flujo_movimiento_id ? Number(d.flujo_movimiento_id) : null,
       asistencias: asistenciasByDetalle.get(Number(d.id)) || [],
+      pagos: pagosByDetalle.get(Number(d.id)) || [],
     }));
 
     return { success: true, nomina, detalles };
@@ -397,12 +439,42 @@ export async function updateNominaModoMensual(nominaId: number, modo: NominaModo
   }
 }
 
+export async function updateMontoContrato(
+  nominaId: number,
+  detalleId: number,
+  montoContrato: number
+) {
+  try {
+    const auth = await checkNominasPermission('editar');
+    if (!auth.authorized) {
+      return { success: false, error: 'No tienes permiso para editar nóminas' };
+    }
+
+    const monto = Math.max(0, Number(montoContrato) || 0);
+    await pool.query('UPDATE nomina_detalles SET monto_contrato = ? WHERE id = ? AND nomina_id = ?', [
+      monto,
+      detalleId,
+      nominaId,
+    ]);
+
+    const totals = await recalculateDetalle(detalleId);
+    revalidatePath(`/dashboard/nominas/${nominaId}`);
+    revalidatePath('/dashboard/nominas');
+    return { success: true, totals };
+  } catch (error: any) {
+    console.error('Error updating monto contrato:', error);
+    return { success: false, error: error.message };
+  }
+}
+
 export async function registrarPagoDetalle(payload: {
   nominaId: number;
   detalleId: number;
   banco: string;
   fecha_pago: string;
   registrar_en_flujo: boolean;
+  monto?: number;
+  nota?: string | null;
 }) {
   try {
     const auth = await checkNominasPermission('editar');
@@ -425,13 +497,32 @@ export async function registrarPagoDetalle(payload: {
 
     const det = (rows as any[])[0];
     if (!det) return { success: false, error: 'Detalle de nómina no encontrado' };
-    if (det.pagado) return { success: false, error: 'Este trabajador ya fue marcado como pagado' };
 
-    const monto = Number(det.total_pagar || 0);
+    const totalPagar = Number(det.total_pagar || 0);
+    const yaPagado = Number(det.monto_pagado || 0);
+    const pendiente = Math.max(0, totalPagar - yaPagado);
+    if (det.pagado || pendiente <= 0) {
+      return { success: false, error: 'Este trabajador ya tiene el pago completo' };
+    }
+
+    const monto =
+      payload.monto !== undefined && payload.monto !== null
+        ? Math.max(0, Number(payload.monto) || 0)
+        : pendiente;
+
+    if (monto <= 0) {
+      return { success: false, error: 'El monto a pagar debe ser mayor a 0' };
+    }
+    if (monto > pendiente) {
+      return { success: false, error: `El monto supera el saldo pendiente (${pendiente})` };
+    }
+
+    const notaLimpia = payload.nota?.trim() || null;
     let flujoId: number | null = null;
 
-    if (payload.registrar_en_flujo && monto > 0) {
-      const detalleTexto = `Pago nómina: ${det.personal_nombre} (${det.nomina_titulo})`;
+    if (payload.registrar_en_flujo) {
+      const detalleTexto =
+        notaLimpia || `Pago nómina: ${det.personal_nombre} (${det.nomina_titulo})`;
       const [flujoRes] = await pool.query(
         `INSERT INTO flujo_movimientos (banco, monto, movimiento, detalle, fecha, destacado, creado_por)
          VALUES (?, ?, 'EGRESO', ?, ?, 0, ?)`,
@@ -441,13 +532,29 @@ export async function registrarPagoDetalle(payload: {
     }
 
     await pool.query(
-      `UPDATE nomina_detalles
-       SET pagado = 1, fecha_pago = ?, banco_pago = ?, flujo_movimiento_id = ?
-       WHERE id = ?`,
-      [fechaPago, banco, flujoId, payload.detalleId]
+      `INSERT INTO nomina_pagos (nomina_detalle_id, monto, fecha_pago, banco, nota, flujo_movimiento_id, creado_por)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [
+        payload.detalleId,
+        monto,
+        fechaPago,
+        banco,
+        notaLimpia,
+        flujoId,
+        Number(auth.session.id) || null,
+      ]
     );
 
-    // Si todos los trabajadores de la nómina están pagados, actualizar estado de la nómina a PAGADA
+    const nuevoPagado = yaPagado + monto;
+    const completo = nuevoPagado >= totalPagar ? 1 : 0;
+
+    await pool.query(
+      `UPDATE nomina_detalles
+       SET monto_pagado = ?, pagado = ?, fecha_pago = ?, banco_pago = ?, flujo_movimiento_id = ?
+       WHERE id = ?`,
+      [nuevoPagado, completo, fechaPago, banco, flujoId, payload.detalleId]
+    );
+
     const [pendingRows] = await pool.query(
       'SELECT COUNT(*) AS cnt FROM nomina_detalles WHERE nomina_id = ? AND pagado = 0',
       [payload.nominaId]
@@ -466,6 +573,47 @@ export async function registrarPagoDetalle(payload: {
   }
 }
 
+export async function eliminarPagoNomina(nominaId: number, pagoId: number) {
+  try {
+    const auth = await checkNominasPermission('editar');
+    if (!auth.authorized) {
+      return { success: false, error: 'No tienes permiso para eliminar pagos' };
+    }
+
+    const [rows] = await pool.query(
+      `SELECT p.id, p.nomina_detalle_id, p.flujo_movimiento_id
+       FROM nomina_pagos p
+       INNER JOIN nomina_detalles d ON d.id = p.nomina_detalle_id
+       WHERE p.id = ? AND d.nomina_id = ?
+       LIMIT 1`,
+      [pagoId, nominaId]
+    );
+
+    const pago = (rows as any[])[0];
+    if (!pago) return { success: false, error: 'Pago no encontrado' };
+
+    if (pago.flujo_movimiento_id) {
+      await pool.query('DELETE FROM flujo_movimientos WHERE id = ?', [pago.flujo_movimiento_id]);
+    }
+
+    await pool.query('DELETE FROM nomina_pagos WHERE id = ?', [pagoId]);
+    await recalculateDetalle(Number(pago.nomina_detalle_id));
+
+    await pool.query(
+      "UPDATE nominas SET estado = 'BORRADOR' WHERE id = ? AND estado = 'PAGADA'",
+      [nominaId]
+    );
+
+    revalidatePath(`/dashboard/nominas/${nominaId}`);
+    revalidatePath('/dashboard/nominas');
+    revalidatePath('/dashboard/flujo');
+    return { success: true };
+  } catch (error: any) {
+    console.error('Error eliminando pago de nomina:', error);
+    return { success: false, error: error.message };
+  }
+}
+
 export async function revertirPagoDetalle(nominaId: number, detalleId: number) {
   try {
     const auth = await checkNominasPermission('editar');
@@ -480,13 +628,24 @@ export async function revertirPagoDetalle(nominaId: number, detalleId: number) {
     const det = (rows as any[])[0];
     if (!det) return { success: false, error: 'Registro no encontrado' };
 
+    const [pagosRows] = await pool.query(
+      'SELECT flujo_movimiento_id FROM nomina_pagos WHERE nomina_detalle_id = ?',
+      [detalleId]
+    );
+    for (const pg of pagosRows as any[]) {
+      if (pg.flujo_movimiento_id) {
+        await pool.query('DELETE FROM flujo_movimientos WHERE id = ?', [pg.flujo_movimiento_id]);
+      }
+    }
+    await pool.query('DELETE FROM nomina_pagos WHERE nomina_detalle_id = ?', [detalleId]);
+
     if (det.flujo_movimiento_id) {
       await pool.query('DELETE FROM flujo_movimientos WHERE id = ?', [det.flujo_movimiento_id]);
     }
 
     await pool.query(
       `UPDATE nomina_detalles
-       SET pagado = 0, fecha_pago = NULL, banco_pago = NULL, flujo_movimiento_id = NULL
+       SET monto_pagado = 0, pagado = 0, fecha_pago = NULL, banco_pago = NULL, flujo_movimiento_id = NULL
        WHERE id = ?`,
       [detalleId]
     );
@@ -611,6 +770,162 @@ export async function updateNominaPeriodo(
     return { success: true };
   } catch (error: any) {
     console.error('Error updating nomina periodo:', error);
+    return { success: false, error: error.message };
+  }
+}
+
+export async function getOrCreateCurrentWeekNomina() {
+  try {
+    const auth = await checkNominasPermission('ver');
+    if (!auth.authorized || !auth.session) {
+      return { success: false, error: 'No autorizado' };
+    }
+
+    const now = new Date();
+    const day = now.getDay();
+    const diffToMon = day === 0 ? -6 : 1 - day;
+    const mon = new Date(now);
+    mon.setDate(now.getDate() + diffToMon);
+    const sun = new Date(mon);
+    sun.setDate(mon.getDate() + 6);
+
+    const fmt = (d: Date) =>
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const short = (d: Date) =>
+      `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
+
+    const fechaInicio = fmt(mon);
+    const fechaFin = fmt(sun);
+    const titulo = `Semana ${short(mon)} al ${short(sun)}`;
+
+    const [existingRows] = await pool.query(
+      `SELECT id FROM nominas
+       WHERE eliminado = 0 AND tipo = 'SEMANAL' AND fecha_inicio = ? AND fecha_fin = ?
+       ORDER BY id DESC LIMIT 1`,
+      [fechaInicio, fechaFin]
+    );
+
+    const existing = (existingRows as any[])[0];
+    if (existing) {
+      return { success: true, nominaId: Number(existing.id), created: false };
+    }
+
+    if (!auth.session.isAdmin && !auth.session.permisos.nominas?.crear) {
+      return { success: false, error: 'No tienes permiso para crear la nómina semanal' };
+    }
+
+    const [personalRows] = await pool.query(
+      `SELECT id, sueldo_diario, sueldo_mensual, cuenta_pagar
+       FROM personal
+       WHERE eliminado = 0 AND activo = 1
+       ORDER BY nombre ASC`
+    );
+
+    if ((personalRows as any[]).length === 0) {
+      return { success: false, error: 'No hay personal activo para generar la semana' };
+    }
+
+    const [res] = await pool.query(
+      `INSERT INTO nominas (titulo, tipo, modo_mensual, fecha_inicio, fecha_fin, estado, creado_por)
+       VALUES (?, 'SEMANAL', 'POR_DIA', ?, ?, 'BORRADOR', ?)`,
+      [titulo, fechaInicio, fechaFin, Number(auth.session.id) || null]
+    );
+
+    const nominaId = Number((res as any).insertId);
+
+    for (const p of personalRows as any[]) {
+      await pool.query(
+        `INSERT INTO nomina_detalles (
+          nomina_id, personal_id, sueldo_diario_snapshot, sueldo_mensual_snapshot,
+          cuenta_pagar_snapshot, subtotal_sueldo, total_pagar
+        ) VALUES (?, ?, ?, ?, ?, 0, 0)`,
+        [
+          nominaId,
+          Number(p.id),
+          Number(p.sueldo_diario || 0),
+          Number(p.sueldo_mensual || 0),
+          p.cuenta_pagar ? String(p.cuenta_pagar) : null,
+        ]
+      );
+    }
+
+    revalidatePath('/dashboard/nominas');
+    return { success: true, nominaId, created: true };
+  } catch (error: any) {
+    console.error('Error in getOrCreateCurrentWeekNomina:', error);
+    return { success: false, error: error.message };
+  }
+}
+
+export async function pagarTodosPendientes(payload: {
+  nominaId: number;
+  banco: string;
+  fecha_pago: string;
+  registrar_en_flujo: boolean;
+}) {
+  try {
+    const auth = await checkNominasPermission('editar');
+    if (!auth.authorized || !auth.session) {
+      return { success: false, error: 'No tienes permiso para registrar pagos' };
+    }
+
+    const banco = (payload.banco || 'SANTANDER').trim().toUpperCase();
+    const fechaPago = (payload.fecha_pago || '').trim() || new Date().toISOString().slice(0, 10);
+
+    const [rows] = await pool.query(
+      `SELECT d.*, p.nombre AS personal_nombre, n.titulo AS nomina_titulo
+       FROM nomina_detalles d
+       INNER JOIN personal p ON p.id = d.personal_id
+       INNER JOIN nominas n ON n.id = d.nomina_id
+       WHERE d.nomina_id = ? AND d.pagado = 0`,
+      [payload.nominaId]
+    );
+
+    const pendientes = rows as any[];
+    if (pendientes.length === 0) {
+      return { success: false, error: 'No hay trabajadores pendientes por pagar' };
+    }
+
+    let pagadosCount = 0;
+    for (const det of pendientes) {
+      const monto = Math.max(0, Number(det.total_pagar || 0) - Number(det.monto_pagado || 0));
+      let flujoId: number | null = null;
+
+      if (payload.registrar_en_flujo && monto > 0) {
+        const detalleTexto = `Pago nómina: ${det.personal_nombre} (${det.nomina_titulo})`;
+        const [flujoRes] = await pool.query(
+          `INSERT INTO flujo_movimientos (banco, monto, movimiento, detalle, fecha, destacado, creado_por)
+           VALUES (?, ?, 'EGRESO', ?, ?, 0, ?)`,
+          [banco, monto, detalleTexto, fechaPago, Number(auth.session.id) || null]
+        );
+        flujoId = Number((flujoRes as any).insertId);
+      }
+
+      if (monto > 0) {
+        await pool.query(
+          `INSERT INTO nomina_pagos (nomina_detalle_id, monto, fecha_pago, banco, nota, flujo_movimiento_id, creado_por)
+           VALUES (?, ?, ?, ?, NULL, ?, ?)`,
+          [Number(det.id), monto, fechaPago, banco, flujoId, Number(auth.session.id) || null]
+        );
+      }
+
+      await pool.query(
+        `UPDATE nomina_detalles
+         SET monto_pagado = total_pagar, pagado = 1, fecha_pago = ?, banco_pago = ?, flujo_movimiento_id = ?
+         WHERE id = ?`,
+        [fechaPago, banco, flujoId, Number(det.id)]
+      );
+      pagadosCount += 1;
+    }
+
+    await pool.query("UPDATE nominas SET estado = 'PAGADA' WHERE id = ?", [payload.nominaId]);
+
+    revalidatePath(`/dashboard/nominas/${payload.nominaId}`);
+    revalidatePath('/dashboard/nominas');
+    revalidatePath('/dashboard/flujo');
+    return { success: true, pagadosCount };
+  } catch (error: any) {
+    console.error('Error en pagarTodosPendientes:', error);
     return { success: false, error: error.message };
   }
 }
