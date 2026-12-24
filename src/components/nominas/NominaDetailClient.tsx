@@ -55,9 +55,9 @@ import {
   NominaModoMensual,
   NominaRecord,
 } from '@/types/nominas';
-import { FLUJO_BANCOS_DEFAULT } from '@/types/flujo';
 import { formatCLP } from '@/types/proyectos';
 import { formatCLPInput, parseCLPInput } from '@/lib/utils';
+import { BancoSelector } from './BancoSelector';
 import {
   ArrowLeft,
   Check,
@@ -1300,7 +1300,7 @@ export function NominaDetailClient({
 
             {!payModalDetalle?.pagado && (
               <>
-                <div className="grid grid-cols-3 gap-2.5">
+                <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1">
                     <label className="text-xs font-medium text-zinc-700">Monto (CLP)</label>
                     <Input
@@ -1314,22 +1314,6 @@ export function NominaDetailClient({
                   </div>
 
                   <div className="space-y-1">
-                    <label className="text-xs font-medium text-zinc-700">Cuenta</label>
-                    <Select value={payBanco} onValueChange={setPayBanco}>
-                      <SelectTrigger className="h-9 bg-white">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {FLUJO_BANCOS_DEFAULT.map((b) => (
-                          <SelectItem key={b} value={b}>
-                            {b}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  <div className="space-y-1">
                     <label className="text-xs font-medium text-zinc-700">Fecha</label>
                     <Input
                       type="date"
@@ -1338,6 +1322,11 @@ export function NominaDetailClient({
                       className="h-9"
                     />
                   </div>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-xs font-medium text-zinc-700">Cuenta de origen</label>
+                  <BancoSelector value={payBanco} onChange={setPayBanco} />
                 </div>
 
                 <div className="space-y-1">
@@ -1421,21 +1410,10 @@ export function NominaDetailClient({
               ))}
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-3">
               <div className="space-y-1">
                 <label className="text-xs font-medium text-zinc-700">Cuenta de origen</label>
-                <Select value={bulkPayBanco} onValueChange={setBulkPayBanco}>
-                  <SelectTrigger className="h-9 bg-white">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {FLUJO_BANCOS_DEFAULT.map((b) => (
-                      <SelectItem key={b} value={b}>
-                        {b}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <BancoSelector value={bulkPayBanco} onChange={setBulkPayBanco} />
               </div>
 
               <div className="space-y-1">
