@@ -9,7 +9,17 @@ import { toast } from 'sonner';
 import Link from 'next/link';
 import { processImagesLayout } from '@/lib/imageUtils';
 
-export function InformeActions({ informe, configs, logoUrl }: { informe: any, configs: any, logoUrl: string }) {
+export function InformeActions({
+  informe,
+  configs,
+  logoUrl,
+  canEdit = true,
+}: {
+  informe: any;
+  configs: any;
+  logoUrl: string;
+  canEdit?: boolean;
+}) {
   const [isGenerating, setIsGenerating] = useState(false);
 
   const downloadPDF = async () => {
@@ -44,11 +54,13 @@ export function InformeActions({ informe, configs, logoUrl }: { informe: any, co
 
   return (
     <div className="flex items-center gap-2">
-      <Button variant="outline" asChild>
-        <Link href={`/dashboard/informes/${informe.id}/editar`}>
-          <Pencil className="w-4 h-4 mr-2" /> Editar
-        </Link>
-      </Button>
+      {canEdit && (
+        <Button variant="outline" asChild>
+          <Link href={`/dashboard/informes/${informe.id}/editar`}>
+            <Pencil className="w-4 h-4 mr-2" /> Editar
+          </Link>
+        </Button>
+      )}
       <Button onClick={downloadPDF} disabled={isGenerating}>
         {isGenerating ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Download className="w-4 h-4 mr-2" />}
         Descargar PDF

@@ -2,7 +2,7 @@
 
 import pool from '@/lib/db';
 import { revalidatePath } from 'next/cache';
-import { getSession } from '@/actions/auth';
+import { getCurrentUserAuth } from '@/actions/auth';
 
 export async function getPresupuestos() {
   try {
@@ -70,13 +70,17 @@ export async function getPresupuestoById(id: number) {
 }
 
 export async function createPresupuesto(data: any) {
+  const auth = await getCurrentUserAuth();
+  if (!auth || (!auth.isAdmin && !auth.permisos.presupuestos.crear)) {
+    return { success: false, error: 'No tienes permisos para crear presupuestos' };
+  }
+
   const connection = await pool.getConnection();
   try {
     await connection.beginTransaction();
 
     const { cliente_id, direccion_historica, fecha_emision, solicitado_por, motivo_servicio, tipo_documento, subtotal, descuento_porcentaje, descuento_valor, iva, impuesto_total, total, condiciones, detalles } = data;
-    const session = await getSession();
-    const vendedor_id = session ? session.id : null;
+    const vendedor_id = auth.id;
 
     const [clienteRows] = await connection.query('SELECT * FROM clientes WHERE id = ?', [cliente_id]);
     const c = (clienteRows as any[])[0];
@@ -136,11 +140,19 @@ export async function getPresupuestosByCliente(cliente_id: number) {
 
 export async function updatePresupuestoEstado(id: number, estado: 'BORRADOR' | 'ESPERANDO_APROBACION' | 'APROBADO' | 'RECHAZADO') {
   try {
-    const session = await getSession();
+    const auth = await getCurrentUserAuth();
+    if (!auth) {
+      return { success: false, error: 'No autorizado' };
+    }
     if (estado === 'APROBADO' || estado === 'RECHAZADO') {
-      const aprobador_id = session ? session.id : null;
-      await pool.query('UPDATE presupuestos SET estado = ?, aprobador_id = ? WHERE id = ?', [estado, aprobador_id, id]);
+      if (!auth.isAdmin && !auth.permisos.presupuestos.aprobar) {
+        return { success: false, error: 'No tienes permisos para aprobar o rechazar presupuestos' };
+      }
+      await pool.query('UPDATE presupuestos SET estado = ?, aprobador_id = ? WHERE id = ?', [estado, auth.id, id]);
     } else {
+      if (!auth.isAdmin && !auth.permisos.presupuestos.editar && !auth.permisos.presupuestos.aprobar) {
+        return { success: false, error: 'No tienes permisos para cambiar el estado de presupuestos' };
+      }
       await pool.query('UPDATE presupuestos SET estado = ? WHERE id = ?', [estado, id]);
     }
     revalidatePath('/portal/presupuestos');
@@ -154,6 +166,11 @@ export async function updatePresupuestoEstado(id: number, estado: 'BORRADOR' | '
 }
 
 export async function deletePresupuesto(id: number) {
+  const auth = await getCurrentUserAuth();
+  if (!auth || (!auth.isAdmin && !auth.permisos.presupuestos.eliminar)) {
+    return { success: false, error: 'No tienes permisos para eliminar presupuestos' };
+  }
+
   const connection = await pool.getConnection();
   try {
     await connection.beginTransaction();
@@ -181,6 +198,11 @@ export async function deletePresupuesto(id: number) {
 }
 
 export async function updatePresupuesto(id: number, data: any) {
+  const auth = await getCurrentUserAuth();
+  if (!auth || (!auth.isAdmin && !auth.permisos.presupuestos.editar)) {
+    return { success: false, error: 'No tienes permisos para editar presupuestos' };
+  }
+
   const connection = await pool.getConnection();
   try {
     await connection.beginTransaction();
@@ -194,13 +216,12 @@ export async function updatePresupuesto(id: number, data: any) {
 
     const { cliente_id, direccion_historica, fecha_emision, solicitado_por, motivo_servicio, tipo_documento, subtotal, descuento_porcentaje, descuento_valor, iva, impuesto_total, total, condiciones, detalles } = data;
 
-    const session = await getSession();
     let nuevoEstado = p.estado;
     let nuevoVendedor = p.vendedor_id;
 
     if (p.estado === 'SOLICITADO') {
       nuevoEstado = 'BORRADOR';
-      nuevoVendedor = session ? session.id : null;
+      nuevoVendedor = auth.id;
     }
 
     const [clienteRows] = await connection.query('SELECT * FROM clientes WHERE id = ?', [cliente_id]);
@@ -242,6 +263,11 @@ export async function updatePresupuesto(id: number, data: any) {
 
 export async function duplicatePresupuesto(id: number) {
   try {
+    const auth = await getCurrentUserAuth();
+    if (!auth || (!auth.isAdmin && !auth.permisos.presupuestos.crear)) {
+      return { success: false, error: 'No tienes permisos para duplicar presupuestos' };
+    }
+
     const originalResult = await getPresupuestoById(id);
     if (!originalResult.success || !originalResult.data) {
       return { success: false, error: 'No se encontró el presupuesto original' };
@@ -284,6 +310,11 @@ export async function duplicatePresupuesto(id: number) {
 }
 
 export async function togglePapeleraPresupuesto(id: number, en_papelera: boolean) {
+  const auth = await getCurrentUserAuth();
+  if (!auth || (!auth.isAdmin && !auth.permisos.presupuestos.eliminar && !auth.permisos.presupuestos.editar)) {
+    return { success: false, error: 'No tienes permisos para mover presupuestos a papelera' };
+  }
+
   const connection = await pool.getConnection();
   try {
     await connection.query('UPDATE presupuestos SET en_papelera = ? WHERE id = ?', [en_papelera ? 1 : 0, id]);

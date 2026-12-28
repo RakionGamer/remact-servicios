@@ -91,6 +91,8 @@ import { toast } from 'sonner';
 interface ProyectoDetailClientProps {
   proyecto: ProyectoDetalle;
   isAdmin: boolean;
+  canEdit?: boolean;
+  canDelete?: boolean;
   clientes: SimpleCliente[];
   usuarios: SimpleUsuario[];
   presupuestos: SimplePresupuesto[];
@@ -99,6 +101,8 @@ interface ProyectoDetailClientProps {
 export function ProyectoDetailClient({
   proyecto,
   isAdmin,
+  canEdit = true,
+  canDelete = isAdmin,
   clientes,
   usuarios,
   presupuestos,
@@ -408,35 +412,38 @@ export function ProyectoDetailClient({
             </SelectContent>
           </Select>
 
-          <Button variant="outline" onClick={() => setEditProjectOpen(true)}>
-            <Edit className="w-4 h-4 mr-2 text-zinc-500" />
-            Editar
-          </Button>
+          {canEdit && (
+            <Button variant="outline" onClick={() => setEditProjectOpen(true)}>
+              <Edit className="w-4 h-4 mr-2 text-zinc-500" />
+              Editar
+            </Button>
+          )}
 
-          {isAdmin && (
-            <>
-              <Button variant="outline" onClick={handleToggleArchivar}>
-                {proyecto.archivado ? (
-                  <>
-                    <ArchiveRestore className="w-4 h-4 mr-2 text-zinc-600" />
-                    Restaurar
-                  </>
-                ) : (
-                  <>
-                    <Archive className="w-4 h-4 mr-2 text-zinc-600" />
-                    Archivar
-                  </>
-                )}
-              </Button>
-              <Button
-                variant="outline"
-                className="text-zinc-600 border-zinc-200 hover:bg-zinc-100 hover:text-zinc-900"
-                onClick={() => setDeleteProjectOpen(true)}
-                title="Eliminar proyecto"
-              >
-                <Trash2 className="w-4 h-4" />
-              </Button>
-            </>
+          {canEdit && (
+            <Button variant="outline" onClick={handleToggleArchivar}>
+              {proyecto.archivado ? (
+                <>
+                  <ArchiveRestore className="w-4 h-4 mr-2 text-zinc-600" />
+                  Restaurar
+                </>
+              ) : (
+                <>
+                  <Archive className="w-4 h-4 mr-2 text-zinc-600" />
+                  Archivar
+                </>
+              )}
+            </Button>
+          )}
+
+          {canDelete && (
+            <Button
+              variant="outline"
+              className="text-zinc-600 border-zinc-200 hover:bg-zinc-100 hover:text-zinc-900"
+              onClick={() => setDeleteProjectOpen(true)}
+              title="Eliminar proyecto"
+            >
+              <Trash2 className="w-4 h-4" />
+            </Button>
           )}
         </div>
       </div>
@@ -604,75 +611,77 @@ export function ProyectoDetailClient({
               </div>
 
               {/* Formulario rápido inline */}
-              <form
-                onSubmit={handleAddItem}
-                className="rounded-xl border border-zinc-200 bg-zinc-50/70 p-3 space-y-2.5"
-              >
-                <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
-                  <div className="sm:col-span-3">
-                    <Select
-                      value={newItemCat}
-                      onValueChange={(v) => setNewItemCat(v as ItemCategoria)}
-                    >
-                      <SelectTrigger className="bg-white h-9 w-full text-xs">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {CATEGORIAS_ITEMS.map((c) => (
-                          <SelectItem key={c.value} value={c.value} className="text-xs">
-                            {c.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
+              {canEdit && (
+                <form
+                  onSubmit={handleAddItem}
+                  className="rounded-xl border border-zinc-200 bg-zinc-50/70 p-3 space-y-2.5"
+                >
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                    <div className="sm:col-span-3">
+                      <Select
+                        value={newItemCat}
+                        onValueChange={(v) => setNewItemCat(v as ItemCategoria)}
+                      >
+                        <SelectTrigger className="bg-white h-9 w-full text-xs">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {CATEGORIAS_ITEMS.map((c) => (
+                            <SelectItem key={c.value} value={c.value} className="text-xs">
+                              {c.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
 
-                  <div className={isAdmin ? 'sm:col-span-5' : 'sm:col-span-7'}>
-                    <Input
-                      value={newItemDesc}
-                      onChange={(e) => setNewItemDesc(e.target.value)}
-                      placeholder="Ej. Pintura esmalte, 2 maestros, permiso administración..."
-                      className="bg-white h-9 text-sm"
-                    />
-                  </div>
-
-                  {isAdmin && (
-                    <div className="sm:col-span-2">
+                    <div className={isAdmin ? 'sm:col-span-5' : 'sm:col-span-7'}>
                       <Input
-                        type="number"
-                        min="0"
-                        step="1"
-                        value={newItemCosto}
-                        onChange={(e) => setNewItemCosto(e.target.value)}
-                        placeholder="Costo $"
+                        value={newItemDesc}
+                        onChange={(e) => setNewItemDesc(e.target.value)}
+                        placeholder="Ej. Pintura esmalte, 2 maestros, permiso administración..."
                         className="bg-white h-9 text-sm"
                       />
                     </div>
-                  )}
 
-                  <div className="sm:col-span-2">
-                    <Button
-                      type="submit"
-                      disabled={addingItem || !newItemDesc.trim()}
-                      className="w-full h-9 bg-zinc-900 hover:bg-zinc-800 text-white text-xs"
-                    >
-                      {addingItem ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      ) : (
-                        <>
-                          <Plus className="w-3.5 h-3.5 mr-1" /> Agregar
-                        </>
-                      )}
-                    </Button>
+                    {isAdmin && (
+                      <div className="sm:col-span-2">
+                        <Input
+                          type="number"
+                          min="0"
+                          step="1"
+                          value={newItemCosto}
+                          onChange={(e) => setNewItemCosto(e.target.value)}
+                          placeholder="Costo $"
+                          className="bg-white h-9 text-sm"
+                        />
+                      </div>
+                    )}
+
+                    <div className="sm:col-span-2">
+                      <Button
+                        type="submit"
+                        disabled={addingItem || !newItemDesc.trim()}
+                        className="w-full h-9 bg-zinc-900 hover:bg-zinc-800 text-white text-xs"
+                      >
+                        {addingItem ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <>
+                            <Plus className="w-3.5 h-3.5 mr-1" /> Agregar
+                          </>
+                        )}
+                      </Button>
+                    </div>
                   </div>
-                </div>
-                <Input
-                  value={newItemNotas}
-                  onChange={(e) => setNewItemNotas(e.target.value)}
-                  placeholder="Nota opcional (proveedor, cantidad, responsable)..."
-                  className="bg-white h-8 text-xs"
-                />
-              </form>
+                  <Input
+                    value={newItemNotas}
+                    onChange={(e) => setNewItemNotas(e.target.value)}
+                    placeholder="Nota opcional (proveedor, cantidad, responsable)..."
+                    className="bg-white h-8 text-xs"
+                  />
+                </form>
+              )}
 
               {/* Lista de ítems */}
               {filteredItems.length === 0 ? (
@@ -771,8 +780,9 @@ export function ProyectoDetailClient({
                           <input
                             type="checkbox"
                             checked={item.completado}
+                            disabled={!canEdit}
                             onChange={() => handleToggleItem(item)}
-                            className="mt-1 h-4 w-4 rounded border-zinc-300 accent-zinc-900 cursor-pointer shrink-0"
+                            className="mt-1 h-4 w-4 rounded border-zinc-300 accent-zinc-900 cursor-pointer shrink-0 disabled:cursor-not-allowed disabled:opacity-60"
                           />
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center gap-2 flex-wrap">
@@ -799,24 +809,28 @@ export function ProyectoDetailClient({
                               {item.costo && item.costo > 0 ? formatCLP(item.costo) : '—'}
                             </span>
                           )}
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-7 w-7 text-zinc-400 hover:text-zinc-900"
-                            onClick={() => startEditItem(item)}
-                            title="Editar ítem"
-                          >
-                            <Pencil className="w-3.5 h-3.5" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-7 w-7 text-zinc-400 hover:text-zinc-900"
-                            onClick={() => handleDeleteItem(item.id)}
-                            title="Eliminar ítem"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </Button>
+                          {canEdit && (
+                            <>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-7 w-7 text-zinc-400 hover:text-zinc-900"
+                                onClick={() => startEditItem(item)}
+                                title="Editar ítem"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-7 w-7 text-zinc-400 hover:text-zinc-900"
+                                onClick={() => handleDeleteItem(item.id)}
+                                title="Eliminar ítem"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </Button>
+                            </>
+                          )}
                         </div>
                       </div>
                     );
@@ -1259,8 +1273,8 @@ export function ProyectoDetailClient({
         </Dialog>
       )}
 
-      {/* Modal Confirmar Eliminación Proyecto (Solo ADMIN) */}
-      {isAdmin && (
+      {/* Modal Confirmar Eliminación Proyecto */}
+      {canDelete && (
         <Dialog
           open={deleteProjectOpen}
           onOpenChange={(o) => !o && !deletingProject && setDeleteProjectOpen(false)}

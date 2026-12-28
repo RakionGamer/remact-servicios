@@ -17,5 +17,12 @@ export default async function FlujoPage() {
   const res = await getFlujoMovimientos();
   const movimientos = res.success && res.data ? res.data : [];
 
-  return <FlujoClient initialMovimientos={movimientos} />;
+  return (
+    <FlujoClient
+      initialMovimientos={movimientos}
+      canCreate={auth.isAdmin || auth.permisos.flujo.crear}
+      canEdit={auth.isAdmin || auth.permisos.flujo.editar}
+      canDelete={auth.isAdmin || auth.permisos.flujo.eliminar}
+    />
+  );
 }

@@ -19,10 +19,26 @@ import {
 interface Props {
   presupuestoId: number;
   estado: string;
+  canCreate?: boolean;
+  canEdit?: boolean;
+  canApprove?: boolean;
+  canCreateProyecto?: boolean;
   userRole?: string;
 }
 
-export function PresupuestoActions({ presupuestoId, estado, userRole }: Props) {
+export function PresupuestoActions({
+  presupuestoId,
+  estado,
+  canCreate,
+  canEdit,
+  canApprove,
+  canCreateProyecto,
+  userRole,
+}: Props) {
+  const allowCreate = canCreate ?? (userRole === 'VENDEDOR' || userRole === 'ADMIN');
+  const allowEdit = canEdit ?? (userRole === 'VENDEDOR' || userRole === 'ADMIN');
+  const allowApprove = canApprove ?? (userRole === 'ADMIN');
+  const allowCreateProyecto = canCreateProyecto ?? (userRole === 'VENDEDOR' || userRole === 'ADMIN');
   const [loading, setLoading] = useState(false);
   const [isDuplicating, setIsDuplicating] = useState(false);
   const [confirmAction, setConfirmAction] = useState<string | null>(null);
@@ -41,19 +57,35 @@ export function PresupuestoActions({ presupuestoId, estado, userRole }: Props) {
       if (nuevoEstado === 'RECHAZADO') mensajeExito = 'El presupuesto ha sido rechazado';
 
       toast.success(mensajeExito);
-      const socket = ClientIO(process.env.NEXT_PUBLIC_SITE_URL || undefined, {
-        path: '/api/socket/io',
-        addTrailingSlash: false,
-        transports: ['websocket'],
-      });
-      socket.on('connect', () => {
-        socket.emit('presupuesto-updated', { roomId: `presupuesto-${presupuestoId}`, action: 'state_changed' });
-        setTimeout(() => {
-          socket.disconnect();
-          router.refresh();
-          setLoading(false);
-        }, 100);
-      });
+      let settled = false;
+      const finish = (socket?: ReturnType<typeof ClientIO>) => {
+        if (settled) return;
+        settled = true;
+        try { socket?.disconnect(); } catch {}
+        router.refresh();
+        setLoading(false);
+      };
+      try {
+        const socket = ClientIO(process.env.NEXT_PUBLIC_SITE_URL || undefined, {
+          path: '/api/socket/io',
+          addTrailingSlash: false,
+          transports: ['websocket'],
+        });
+        const fallbackTimer = setTimeout(() => finish(socket), 800);
+        socket.on('connect', () => {
+          socket.emit('presupuesto-updated', { roomId: `presupuesto-${presupuestoId}`, action: 'state_changed' });
+          setTimeout(() => {
+            clearTimeout(fallbackTimer);
+            finish(socket);
+          }, 100);
+        });
+        socket.on('connect_error', () => {
+          clearTimeout(fallbackTimer);
+          finish(socket);
+        });
+      } catch {
+        finish();
+      }
     } else {
       toast.error('Error al actualizar el estado: ' + res.error);
       setLoading(false);
@@ -86,14 +118,14 @@ export function PresupuestoActions({ presupuestoId, estado, userRole }: Props) {
   return (
     <div className="flex flex-col sm:flex-row gap-4 w-full flex-wrap">
 
-      {(userRole === 'VENDEDOR' || userRole === 'ADMIN') && (
+      {allowCreate && (
         <Button variant="outline" onClick={handleDuplicate} disabled={isDuplicating || loading} className="h-auto py-3 font-medium border-zinc-300 w-full sm:flex-1 whitespace-normal">
           {isDuplicating ? <Loader2 className="w-4 h-4 mr-2 animate-spin shrink-0" /> : <Copy className="w-4 h-4 mr-2 shrink-0" />}
           <span>Duplicar</span>
         </Button>
       )}
 
-      {(userRole === 'VENDEDOR' || userRole === 'ADMIN') && (
+      {allowCreateProyecto && (
         <Button
           variant="outline"
           onClick={() => router.push(`/dashboard/proyectos?fromPresupuesto=${presupuestoId}`)}
@@ -105,34 +137,34 @@ export function PresupuestoActions({ presupuestoId, estado, userRole }: Props) {
         </Button>
       )}
 
-      {(estado === 'SOLICITADO') && (userRole === 'VENDEDOR' || userRole === 'ADMIN') && (
+      {(estado === 'SOLICITADO') && allowEdit && (
         <Button onClick={() => router.push(`/dashboard/presupuestos/${presupuestoId}/editar`)} className="h-auto py-3 bg-zinc-900 hover:bg-zinc-800 text-white shadow-sm font-medium w-full sm:flex-1 whitespace-normal">
           <Edit className="w-4 h-4 mr-2 shrink-0" /> <span>Tomar Solicitud y Cotizar</span>
         </Button>
       )}
 
-      {(estado === 'BORRADOR' || estado === 'RECHAZADO' || estado === 'EN_REVISION') && (userRole === 'VENDEDOR' || userRole === 'ADMIN') && (
+      {(estado === 'BORRADOR' || estado === 'RECHAZADO' || estado === 'EN_REVISION') && (
         <>
-          <Button variant="outline" onClick={() => router.push(`/dashboard/presupuestos/${presupuestoId}/editar`)} className="h-auto py-3 font-medium border-zinc-300 w-full sm:flex-1 whitespace-normal">
-            <Edit className="w-4 h-4 mr-2 shrink-0" /> <span>Editar Pre-venta</span>
-          </Button>
-          {(estado === 'BORRADOR' || estado === 'RECHAZADO' || estado === 'EN_REVISION') && (
-            userRole === 'ADMIN' ? (
-              <Button onClick={() => setConfirmAction('APROBADO')} disabled={loading} className="h-auto py-3 bg-zinc-900 hover:bg-zinc-800 text-white shadow-sm font-medium w-full sm:flex-1 whitespace-normal">
-                {loading ? <Loader2 className="w-4 h-4 mr-2 animate-spin shrink-0" /> : <CheckCircle2 className="w-4 h-4 mr-2 shrink-0" />}
-                <span>Autorizar Pre-venta</span>
-              </Button>
-            ) : (
-              <Button onClick={() => setConfirmAction('ESPERANDO_APROBACION')} disabled={loading} className="h-auto py-3 bg-zinc-900 hover:bg-zinc-800 text-white shadow-sm font-medium w-full sm:flex-1 whitespace-normal">
-                {loading ? <Loader2 className="w-4 h-4 mr-2 animate-spin shrink-0" /> : <Send className="w-4 h-4 mr-2 shrink-0" />}
-                <span>Enviar a Administración para Autorizar</span>
-              </Button>
-            )
+          {allowEdit && (
+            <Button variant="outline" onClick={() => router.push(`/dashboard/presupuestos/${presupuestoId}/editar`)} className="h-auto py-3 font-medium border-zinc-300 w-full sm:flex-1 whitespace-normal">
+              <Edit className="w-4 h-4 mr-2 shrink-0" /> <span>Editar Pre-venta</span>
+            </Button>
           )}
+          {allowApprove ? (
+            <Button onClick={() => setConfirmAction('APROBADO')} disabled={loading} className="h-auto py-3 bg-zinc-900 hover:bg-zinc-800 text-white shadow-sm font-medium w-full sm:flex-1 whitespace-normal">
+              {loading ? <Loader2 className="w-4 h-4 mr-2 animate-spin shrink-0" /> : <CheckCircle2 className="w-4 h-4 mr-2 shrink-0" />}
+              <span>Autorizar Pre-venta</span>
+            </Button>
+          ) : allowEdit ? (
+            <Button onClick={() => setConfirmAction('ESPERANDO_APROBACION')} disabled={loading} className="h-auto py-3 bg-zinc-900 hover:bg-zinc-800 text-white shadow-sm font-medium w-full sm:flex-1 whitespace-normal">
+              {loading ? <Loader2 className="w-4 h-4 mr-2 animate-spin shrink-0" /> : <Send className="w-4 h-4 mr-2 shrink-0" />}
+              <span>Enviar a Administración para Autorizar</span>
+            </Button>
+          ) : null}
         </>
       )}
 
-      {(estado === 'ESPERANDO_APROBACION' || estado === 'ACEPTADO_CLIENTE') && userRole === 'ADMIN' && (
+      {(estado === 'ESPERANDO_APROBACION' || estado === 'ACEPTADO_CLIENTE') && allowApprove && (
         <>
           <Button onClick={() => setConfirmAction('RECHAZADO')} disabled={loading} variant="outline" className="h-auto py-3 font-medium border-zinc-300 w-full sm:flex-1 whitespace-normal">
             {loading ? <Loader2 className="w-4 h-4 mr-2 animate-spin shrink-0" /> : <XCircle className="w-4 h-4 mr-2 shrink-0" />}

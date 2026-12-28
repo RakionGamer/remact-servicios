@@ -65,6 +65,9 @@ import { toast } from 'sonner';
 interface CheckoutClientProps {
   initialVisitas: CheckoutVisita[];
   isAdmin: boolean;
+  canCreate?: boolean;
+  canEdit?: boolean;
+  canDelete?: boolean;
   currentUserId: number;
   clientes: SimpleCliente[];
   usuarios: SimpleUsuario[];
@@ -99,6 +102,9 @@ function isIsoInRange(isoDate: string | null, range: DateRange | undefined): boo
 export function CheckoutClient({
   initialVisitas,
   isAdmin,
+  canCreate = true,
+  canEdit = true,
+  canDelete = isAdmin,
   currentUserId,
   clientes,
   usuarios,
@@ -176,7 +182,7 @@ export function CheckoutClient({
 
   const personaOptions = useMemo(() => {
     const userOptions = usuarios
-      .filter((u) => u.rol === 'ADMIN' || u.rol === 'VENDEDOR')
+      .filter((u) => u.rol !== 'CLIENTE')
       .map((u) => ({
         value: `USER:${u.id}`,
         label: u.nombre,
@@ -368,18 +374,20 @@ export function CheckoutClient({
           </p>
         </div>
 
-        <Button
-          type="button"
-          size="sm"
-          onClick={() => {
-            setEditingVisita(null);
-            setFormOpen(true);
-          }}
-          className="bg-zinc-900 hover:bg-zinc-800 text-white shadow-sm font-medium h-9 px-3.5 shrink-0 w-fit"
-        >
-          <Plus className="w-4 h-4 mr-1.5" />
-          Nueva Visita
-        </Button>
+        {canCreate && (
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => {
+              setEditingVisita(null);
+              setFormOpen(true);
+            }}
+            className="bg-zinc-900 hover:bg-zinc-800 text-white shadow-sm font-medium h-9 px-3.5 shrink-0 w-fit"
+          >
+            <Plus className="w-4 h-4 mr-1.5" />
+            Nueva Visita
+          </Button>
+        )}
       </div>
 
       {/* Cards KPI idénticas al estilo de Inicio */}
@@ -609,6 +617,7 @@ export function CheckoutClient({
                   <div className="flex items-center gap-2 flex-wrap">
                     <Select
                       value={v.status}
+                      disabled={!canEdit}
                       onValueChange={(val) => handleStatusChange(v.id, val as CheckoutStatus)}
                     >
                       <SelectTrigger className="h-8 text-xs bg-white w-[145px]">
@@ -628,8 +637,9 @@ export function CheckoutClient({
 
                     <button
                       type="button"
-                      onClick={() => handleCandadoChange(v.id, !v.candado)}
-                      className={`inline-flex items-center gap-1.5 px-2.5 h-8 rounded-md text-xs font-medium border transition-colors ${
+                      disabled={!canEdit}
+                      onClick={() => canEdit && handleCandadoChange(v.id, !v.candado)}
+                      className={`inline-flex items-center gap-1.5 px-2.5 h-8 rounded-md text-xs font-medium border transition-colors disabled:opacity-60 disabled:cursor-not-allowed ${
                         v.candado
                           ? 'bg-zinc-900 text-white border-zinc-900'
                           : 'bg-white text-zinc-700 border-zinc-200 hover:bg-zinc-50'
@@ -641,8 +651,9 @@ export function CheckoutClient({
 
                     <button
                       type="button"
-                      onClick={() => openPagoModal(v)}
-                      className={`inline-flex items-center gap-1.5 px-2.5 h-8 rounded-md text-xs font-semibold border transition-colors ${
+                      disabled={!canEdit}
+                      onClick={() => canEdit && openPagoModal(v)}
+                      className={`inline-flex items-center gap-1.5 px-2.5 h-8 rounded-md text-xs font-semibold border transition-colors disabled:opacity-60 disabled:cursor-not-allowed ${
                         v.pagado
                           ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                           : 'bg-white text-zinc-700 border-zinc-200 hover:bg-zinc-50'
@@ -659,19 +670,21 @@ export function CheckoutClient({
                   </div>
 
                   <div className="flex items-center gap-1.5 ml-auto">
-                    <Button
-                      variant="outline"
-                      size="icon"
-                      className="h-8 w-8 bg-white text-zinc-600 hover:text-zinc-900"
-                      onClick={() => {
-                        setEditingVisita(v);
-                        setFormOpen(true);
-                      }}
-                      title="Editar visita"
-                    >
-                      <Pencil className="w-3.5 h-3.5" />
-                    </Button>
-                    {isAdmin && (
+                    {canEdit && (
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        className="h-8 w-8 bg-white text-zinc-600 hover:text-zinc-900"
+                        onClick={() => {
+                          setEditingVisita(v);
+                          setFormOpen(true);
+                        }}
+                        title="Editar visita"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </Button>
+                    )}
+                    {canDelete && (
                       <Button
                         variant="outline"
                         size="icon"
@@ -757,6 +770,7 @@ export function CheckoutClient({
                     <TableCell className="align-middle py-3">
                       <Select
                         value={v.status}
+                        disabled={!canEdit}
                         onValueChange={(val) => handleStatusChange(v.id, val as CheckoutStatus)}
                       >
                         <SelectTrigger className="h-8 text-xs bg-white border-zinc-200 w-full">
@@ -778,8 +792,9 @@ export function CheckoutClient({
                     <TableCell className="align-middle py-3 text-center">
                       <button
                         type="button"
-                        onClick={() => handleCandadoChange(v.id, !v.candado)}
-                        className={`inline-flex items-center justify-center px-3 h-7 rounded-md text-xs font-medium border transition-colors ${
+                        disabled={!canEdit}
+                        onClick={() => canEdit && handleCandadoChange(v.id, !v.candado)}
+                        className={`inline-flex items-center justify-center px-3 h-7 rounded-md text-xs font-medium border transition-colors disabled:opacity-60 disabled:cursor-not-allowed ${
                           v.candado
                             ? 'bg-zinc-900 text-white border-zinc-900'
                             : 'bg-white text-zinc-700 border-zinc-200 hover:bg-zinc-100'
@@ -797,8 +812,9 @@ export function CheckoutClient({
                     <TableCell className="align-middle py-3 text-center">
                       <button
                         type="button"
-                        onClick={() => openPagoModal(v)}
-                        className={`inline-flex items-center justify-center gap-1.5 px-2.5 h-7 rounded-full text-xs font-semibold border transition-colors ${
+                        disabled={!canEdit}
+                        onClick={() => canEdit && openPagoModal(v)}
+                        className={`inline-flex items-center justify-center gap-1.5 px-2.5 h-7 rounded-full text-xs font-semibold border transition-colors disabled:opacity-60 disabled:cursor-not-allowed ${
                           v.pagado
                             ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
                             : 'bg-white text-zinc-600 border-zinc-200 hover:bg-zinc-100'
@@ -822,19 +838,21 @@ export function CheckoutClient({
 
                     <TableCell className="align-middle py-3 text-right">
                       <div className="inline-flex items-center gap-1">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-8 w-8 text-zinc-500 hover:text-zinc-900"
-                          onClick={() => {
-                            setEditingVisita(v);
-                            setFormOpen(true);
-                          }}
-                          title="Editar visita"
-                        >
-                          <Pencil className="w-4 h-4" />
-                        </Button>
-                        {isAdmin && (
+                        {canEdit && (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8 text-zinc-500 hover:text-zinc-900"
+                            onClick={() => {
+                              setEditingVisita(v);
+                              setFormOpen(true);
+                            }}
+                            title="Editar visita"
+                          >
+                            <Pencil className="w-4 h-4" />
+                          </Button>
+                        )}
+                        {canDelete && (
                           <Button
                             variant="ghost"
                             size="icon"
@@ -991,8 +1009,8 @@ export function CheckoutClient({
         </DialogContent>
       </Dialog>
 
-      {/* Modal Confirmar Eliminación (Solo ADMIN) */}
-      {isAdmin && (
+      {/* Modal Confirmar Eliminación */}
+      {canDelete && (
         <Dialog
           open={Boolean(deleteTarget)}
           onOpenChange={(o) => !o && !deleting && setDeleteTarget(null)}

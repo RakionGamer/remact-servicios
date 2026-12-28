@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
+import { getCurrentUserAuth } from '@/actions/auth';
 import { getInformeById } from '@/actions/informes';
 import { getConfiguraciones } from '@/actions/configuracion';
 import { ArrowLeft } from 'lucide-react';
@@ -11,6 +12,14 @@ import { PreviewImagesGrid } from '@/components/informes/PreviewImagesGrid';
 export const dynamic = 'force-dynamic';
 
 export default async function InformeViewerPage({ params }: { params: Promise<{ id: string }> }) {
+  const auth = await getCurrentUserAuth();
+  if (!auth) redirect('/');
+  if (!auth.isAdmin && !auth.permisos.informes.ver) {
+    redirect('/dashboard');
+  }
+
+  const canEdit = auth.isAdmin || auth.permisos.informes.editar;
+
   const resolvedParams = await params;
   const id = parseInt(resolvedParams.id);
 
@@ -53,7 +62,7 @@ export default async function InformeViewerPage({ params }: { params: Promise<{ 
             </Link>
           </Button>
         </div>
-        <InformeActions informe={i} configs={configs} logoUrl={logoUrl} />
+        <InformeActions informe={i} configs={configs} logoUrl={logoUrl} canEdit={canEdit} />
       </div>
 
       <DoubleScrollContainer>

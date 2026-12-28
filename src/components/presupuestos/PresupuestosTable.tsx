@@ -45,12 +45,19 @@ import {
 export function PresupuestosTable({
   initialPresupuestos,
   searchElement,
-  headerAction
+  headerAction,
+  canCreate = true,
+  canEdit = true,
+  canDelete = true,
 }: {
   initialPresupuestos: any[];
   searchElement?: React.ReactNode;
   headerAction?: React.ReactNode;
+  canCreate?: boolean;
+  canEdit?: boolean;
+  canDelete?: boolean;
 }) {
+  const canTogglePapelera = canDelete || canEdit;
   const [presupuestos, setPresupuestos] = useState<any[]>(initialPresupuestos);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState<number | 'all'>(10);
@@ -339,43 +346,47 @@ export function PresupuestosTable({
                         <p>Ver detalle</p>
                       </TooltipContent>
                     </Tooltip>
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="h-8 w-8 p-0 text-zinc-500 hover:text-amber-600 hover:bg-amber-100"
-                          onClick={() => handleDuplicate(p.id)}
-                          disabled={isDuplicating === p.id}
-                        >
-                          {isDuplicating === p.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Copy className="w-4 h-4" />}
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent>
-                        <p>Duplicar presupuesto</p>
-                      </TooltipContent>
-                    </Tooltip>
-
-                    {p.en_papelera === 1 ? (
+                    {canCreate && (
                       <Tooltip>
                         <TooltipTrigger asChild>
                           <Button
                             variant="ghost"
                             size="sm"
-                            className="h-8 w-8 p-0 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-100"
-                            onClick={() => handleTogglePapelera(p.id, false)}
-                            disabled={isDeleting}
+                            className="h-8 w-8 p-0 text-zinc-500 hover:text-amber-600 hover:bg-amber-100"
+                            onClick={() => handleDuplicate(p.id)}
+                            disabled={isDuplicating === p.id}
                           >
-                            <ArchiveRestore className="w-4 h-4" />
+                            {isDuplicating === p.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Copy className="w-4 h-4" />}
                           </Button>
                         </TooltipTrigger>
                         <TooltipContent>
-                          <p>Restaurar de papelera</p>
+                          <p>Duplicar presupuesto</p>
                         </TooltipContent>
                       </Tooltip>
+                    )}
+
+                    {p.en_papelera === 1 ? (
+                      canTogglePapelera && (
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-8 w-8 p-0 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-100"
+                              onClick={() => handleTogglePapelera(p.id, false)}
+                              disabled={isDeleting}
+                            >
+                              <ArchiveRestore className="w-4 h-4" />
+                            </Button>
+                          </TooltipTrigger>
+                          <TooltipContent>
+                            <p>Restaurar de papelera</p>
+                          </TooltipContent>
+                        </Tooltip>
+                      )
                     ) : (
                       <>
-                        {p.estado === 'APROBADO' && (
+                        {p.estado === 'APROBADO' && canTogglePapelera && (
                           <Tooltip>
                             <TooltipTrigger asChild>
                               <Button
@@ -393,7 +404,7 @@ export function PresupuestosTable({
                             </TooltipContent>
                           </Tooltip>
                         )}
-                        {(!p.estado || p.estado === 'BORRADOR' || p.estado === 'RECHAZADO' || p.estado === 'SOLICITADO' || p.estado === 'EN_REVISION') && (
+                        {canDelete && (!p.estado || p.estado === 'BORRADOR' || p.estado === 'RECHAZADO' || p.estado === 'SOLICITADO' || p.estado === 'EN_REVISION') && (
                           <Tooltip>
                             <TooltipTrigger asChild>
                               <Button
@@ -483,43 +494,47 @@ export function PresupuestosTable({
                           </TooltipContent>
                         </Tooltip>
 
-                        <Tooltip>
-                          <TooltipTrigger asChild>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="px-2 text-zinc-500 hover:text-amber-600 hover:bg-amber-50"
-                              onClick={() => handleDuplicate(p.id)}
-                              disabled={isDuplicating === p.id}
-                            >
-                              {isDuplicating === p.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Copy className="w-4 h-4" />}
-                            </Button>
-                          </TooltipTrigger>
-                          <TooltipContent>
-                            <p>Duplicar presupuesto</p>
-                          </TooltipContent>
-                        </Tooltip>
-
-                        {p.en_papelera === 1 ? (
+                        {canCreate && (
                           <Tooltip>
                             <TooltipTrigger asChild>
                               <Button
                                 variant="ghost"
                                 size="sm"
-                                className="text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 px-2"
-                                onClick={() => handleTogglePapelera(p.id, false)}
-                                disabled={isDeleting}
+                                className="px-2 text-zinc-500 hover:text-amber-600 hover:bg-amber-50"
+                                onClick={() => handleDuplicate(p.id)}
+                                disabled={isDuplicating === p.id}
                               >
-                                <ArchiveRestore className="w-4 h-4" />
+                                {isDuplicating === p.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Copy className="w-4 h-4" />}
                               </Button>
                             </TooltipTrigger>
                             <TooltipContent>
-                              <p>Restaurar de papelera</p>
+                              <p>Duplicar presupuesto</p>
                             </TooltipContent>
                           </Tooltip>
+                        )}
+
+                        {p.en_papelera === 1 ? (
+                          canTogglePapelera && (
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 px-2"
+                                  onClick={() => handleTogglePapelera(p.id, false)}
+                                  disabled={isDeleting}
+                                >
+                                  <ArchiveRestore className="w-4 h-4" />
+                                </Button>
+                              </TooltipTrigger>
+                              <TooltipContent>
+                                <p>Restaurar de papelera</p>
+                              </TooltipContent>
+                            </Tooltip>
+                          )
                         ) : (
                           <>
-                            {p.estado === 'APROBADO' && (
+                            {p.estado === 'APROBADO' && canTogglePapelera && (
                               <Tooltip>
                                 <TooltipTrigger asChild>
                                   <Button
@@ -537,7 +552,7 @@ export function PresupuestosTable({
                                 </TooltipContent>
                               </Tooltip>
                             )}
-                            {(!p.estado || p.estado === 'BORRADOR' || p.estado === 'RECHAZADO' || p.estado === 'SOLICITADO' || p.estado === 'EN_REVISION') && (
+                            {canDelete && (!p.estado || p.estado === 'BORRADOR' || p.estado === 'RECHAZADO' || p.estado === 'SOLICITADO' || p.estado === 'EN_REVISION') && (
                               <Tooltip>
                                 <TooltipTrigger asChild>
                                   <Button

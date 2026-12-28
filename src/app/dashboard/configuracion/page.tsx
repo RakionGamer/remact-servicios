@@ -1,11 +1,19 @@
 import { getConfiguraciones } from '@/actions/configuracion';
-import { getSession } from '@/actions/auth';
+import { getCurrentUserAuth } from '@/actions/auth';
+import { redirect } from 'next/navigation';
 import { ConfigClient } from './ConfigClient';
 
 export const dynamic = 'force-dynamic';
 
 export default async function ConfiguracionPage() {
-  const session = await getSession();
+  const auth = await getCurrentUserAuth();
+  if (!auth) redirect('/');
+  if (!auth.isAdmin && !auth.permisos.configuracion.ver) {
+    redirect('/dashboard');
+  }
+
+  const canEditEmpresa = auth.isAdmin || auth.permisos.configuracion.editar_empresa;
+
   const res = await getConfiguraciones();
   const configs = res.success && res.data ? res.data : {};
 
@@ -16,7 +24,11 @@ export default async function ConfiguracionPage() {
         <p className="text-zinc-500 mt-1">Administra tu seguridad y los datos globales de la empresa.</p>
       </div>
       
-      <ConfigClient session={session} initialConfigs={configs} />
+      <ConfigClient
+        session={auth}
+        initialConfigs={configs}
+        canEditEmpresa={canEditEmpresa}
+      />
     </div>
   );
 }

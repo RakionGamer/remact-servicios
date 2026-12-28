@@ -2,7 +2,7 @@
 
 import pool from '@/lib/db';
 import { revalidatePath } from 'next/cache';
-import { getSession } from '@/actions/auth';
+import { getCurrentUserAuth } from '@/actions/auth';
 
 export async function getConfiguracion(llave: string) {
   try {
@@ -29,9 +29,9 @@ export async function getConfiguraciones() {
 
 export async function updateConfiguracion(llave: string, valor: string) {
   try {
-    const session = await getSession();
-    if (!session || session.rol !== 'ADMIN') {
-      return { success: false, error: 'No autorizado' };
+    const auth = await getCurrentUserAuth();
+    if (!auth || (!auth.isAdmin && !auth.permisos.configuracion.editar_empresa)) {
+      return { success: false, error: 'No tienes permisos para editar los datos de la empresa' };
     }
     await pool.query(
       'INSERT INTO configuracion (llave, valor) VALUES (?, ?) ON DUPLICATE KEY UPDATE valor = ?',

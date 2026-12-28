@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { PrintButton } from '@/components/presupuestos/PrintButton';
 import { DoubleScrollContainer } from '@/components/presupuestos/DoubleScrollContainer';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
@@ -8,7 +8,7 @@ import { getPresupuestoById } from '@/actions/presupuestos';
 import { getConfiguraciones } from '@/actions/configuracion';
 import { ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { getSession } from '@/actions/auth';
+import { getCurrentUserAuth } from '@/actions/auth';
 import { getComentarios } from '@/actions/comentarios';
 import { ChatPresupuesto } from '@/components/presupuestos/ChatPresupuesto';
 import { PresupuestoActions } from '@/components/presupuestos/PresupuestoActions';
@@ -17,6 +17,12 @@ import { PresupuestoDetalleDinamico } from '@/components/presupuestos/Presupuest
 export const dynamic = 'force-dynamic';
 
 export default async function PresupuestoViewerPage({ params }: { params: Promise<{ id: string }> }) {
+  const auth = await getCurrentUserAuth();
+  if (!auth) redirect('/');
+  if (!auth.isAdmin && !auth.permisos.presupuestos.ver) {
+    redirect('/dashboard');
+  }
+
   const resolvedParams = await params;
   const id = parseInt(resolvedParams.id);
 
@@ -29,7 +35,6 @@ export default async function PresupuestoViewerPage({ params }: { params: Promis
 
   const p = result.data;
 
-  const session = await getSession();
   const resComentarios = await getComentarios(id);
   const comentarios = resComentarios.success && resComentarios.data ? resComentarios.data : [];
 
@@ -246,13 +251,20 @@ export default async function PresupuestoViewerPage({ params }: { params: Promis
             </div>
           </CardHeader>
           <CardContent>
-            <PresupuestoActions presupuestoId={p.id} estado={p.estado} userRole={session?.rol as string | undefined} />
+            <PresupuestoActions
+              presupuestoId={p.id}
+              estado={p.estado}
+              canCreate={auth.isAdmin || auth.permisos.presupuestos.crear}
+              canEdit={auth.isAdmin || auth.permisos.presupuestos.editar}
+              canApprove={auth.isAdmin || auth.permisos.presupuestos.aprobar}
+              canCreateProyecto={auth.isAdmin || auth.permisos.proyectos.crear}
+            />
           </CardContent>
         </Card>
       </div>
 
       <div className="max-w-[210mm] mx-auto pb-8 mt-6">
-        <ChatPresupuesto presupuestoId={p.id} initialComments={comentarios} currentUser={session} />
+        <ChatPresupuesto presupuestoId={p.id} initialComments={comentarios} currentUser={auth} />
       </div>
     </div>
   );

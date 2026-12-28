@@ -31,6 +31,8 @@ import { Eye, Pencil, Receipt, Trash2 } from 'lucide-react';
 interface ProyectosTableViewProps {
   proyectos: ProyectoCard[];
   isAdmin: boolean;
+  canEdit?: boolean;
+  canDelete?: boolean;
   onStatusChange: (proyectoId: number, nuevoEstado: ProyectoEstado) => void;
   onEdit: (proyecto: ProyectoCard) => void;
   onFacturar: (proyecto: ProyectoCard) => void;
@@ -40,6 +42,8 @@ interface ProyectosTableViewProps {
 export function ProyectosTableView({
   proyectos,
   isAdmin,
+  canEdit = true,
+  canDelete = isAdmin,
   onStatusChange,
   onEdit,
   onFacturar,
@@ -222,16 +226,18 @@ export function ProyectosTableView({
                       Facturar
                     </Button>
                   )}
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    className="h-8 w-8 bg-white text-zinc-600 hover:text-zinc-900"
-                    onClick={() => onEdit(p)}
-                    title="Editar"
-                  >
-                    <Pencil className="w-3.5 h-3.5" />
-                  </Button>
-                  {isAdmin && onDelete && (
+                  {canEdit && (
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      className="h-8 w-8 bg-white text-zinc-600 hover:text-zinc-900"
+                      onClick={() => onEdit(p)}
+                      title="Editar"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                    </Button>
+                  )}
+                  {canDelete && onDelete && (
                     <Button
                       variant="outline"
                       size="icon"
@@ -428,16 +434,18 @@ export function ProyectosTableView({
                           <Receipt className="w-4 h-4" />
                         </Button>
                       )}
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8 text-zinc-500 hover:text-zinc-900"
-                        onClick={() => onEdit(p)}
-                        title="Editar proyecto"
-                      >
-                        <Pencil className="w-4 h-4" />
-                      </Button>
-                      {isAdmin && onDelete && (
+                      {canEdit && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8 text-zinc-500 hover:text-zinc-900"
+                          onClick={() => onEdit(p)}
+                          title="Editar proyecto"
+                        >
+                          <Pencil className="w-4 h-4" />
+                        </Button>
+                      )}
+                      {canDelete && onDelete && (
                         <Button
                           variant="ghost"
                           size="icon"

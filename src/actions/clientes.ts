@@ -2,6 +2,7 @@
 
 import pool from '@/lib/db';
 import { revalidatePath } from 'next/cache';
+import { getCurrentUserAuth } from '@/actions/auth';
 
 export async function getClientes() {
   try {
@@ -36,6 +37,11 @@ export async function getClienteById(id: number) {
 }
 
 export async function createCliente(data: any) {
+  const auth = await getCurrentUserAuth();
+  if (!auth || (!auth.isAdmin && !auth.permisos.clientes.crear)) {
+    return { success: false, error: 'No tienes permisos para crear clientes' };
+  }
+
   const connection = await pool.getConnection();
   try {
     await connection.beginTransaction();
@@ -75,6 +81,11 @@ export async function createCliente(data: any) {
 }
 
 export async function updateCliente(id: number, data: any) {
+  const auth = await getCurrentUserAuth();
+  if (!auth || (!auth.isAdmin && !auth.permisos.clientes.editar)) {
+    return { success: false, error: 'No tienes permisos para editar clientes' };
+  }
+
   const connection = await pool.getConnection();
   try {
     await connection.beginTransaction();
@@ -114,9 +125,8 @@ export async function updateCliente(id: number, data: any) {
 
 export async function deleteCliente(id: number) {
   try {
-    const { getSession } = await import('@/actions/auth');
-    const session = await getSession();
-    if (session?.rol !== 'ADMIN') {
+    const auth = await getCurrentUserAuth();
+    if (!auth || (!auth.isAdmin && !auth.permisos.clientes.eliminar)) {
       return { success: false, error: 'No tienes permisos para eliminar clientes' };
     }
     await pool.query('DELETE FROM clientes WHERE id = ?', [id]);

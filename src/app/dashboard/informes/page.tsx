@@ -1,6 +1,7 @@
 import { getInformes } from '@/actions/informes';
 import { InformesTable } from '@/components/informes/InformesTable';
-import { getSession } from '@/actions/auth';
+import { getCurrentUserAuth } from '@/actions/auth';
+import { redirect } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { Plus } from 'lucide-react';
@@ -9,8 +10,14 @@ import { getConfiguraciones } from '@/actions/configuracion';
 export const dynamic = 'force-dynamic';
 
 export default async function InformesPage() {
-  const session = await getSession();
-  const isAdmin = session?.rol === 'ADMIN';
+  const auth = await getCurrentUserAuth();
+  if (!auth) redirect('/');
+  if (!auth.isAdmin && !auth.permisos.informes.ver) {
+    redirect('/dashboard');
+  }
+
+  const canCreate = auth.isAdmin || auth.permisos.informes.crear;
+  const canDelete = auth.isAdmin || auth.permisos.informes.eliminar;
 
   const res = await getInformes();
   const informes = res.success && res.data ? res.data : [];
@@ -25,17 +32,19 @@ export default async function InformesPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold tracking-tight">Informes de Trabajo</h1>
-        <Button asChild className="bg-blue-600 hover:bg-blue-700 text-white">
-          <Link href="/dashboard/informes/nuevo">
-            <Plus className="mr-2 h-4 w-4" />
-            Nuevo Informe
-          </Link>
-        </Button>
+        {canCreate && (
+          <Button asChild className="bg-blue-600 hover:bg-blue-700 text-white">
+            <Link href="/dashboard/informes/nuevo">
+              <Plus className="mr-2 h-4 w-4" />
+              Nuevo Informe
+            </Link>
+          </Button>
+        )}
       </div>
 
       <InformesTable 
         initialInformes={informes} 
-        isAdmin={isAdmin} 
+        isAdmin={canDelete} 
         configs={configs}
         logoUrl={logoUrl}
       />

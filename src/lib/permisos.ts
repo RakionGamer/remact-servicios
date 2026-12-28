@@ -114,7 +114,8 @@ export const FULL_PERMISSIONS: UserPermissions = {
 };
 
 export function getDefaultPermissionsForRole(rol: string): UserPermissions {
-  switch (rol) {
+  const normalizedRol = String(rol || 'EMPLEADO').trim().toUpperCase();
+  switch (normalizedRol) {
     case 'ADMIN':
       return structuredClone(FULL_PERMISSIONS);
     case 'SUPERVISOR':
@@ -194,17 +195,24 @@ export function getDefaultPermissionsForRole(rol: string): UserPermissions {
 }
 
 export function resolvePermissions(rol: string, rawPermisos?: unknown): UserPermissions {
-  if (rol === 'ADMIN') {
+  const normalizedRol = String(rol || 'EMPLEADO').trim().toUpperCase();
+  if (normalizedRol === 'ADMIN') {
     return structuredClone(FULL_PERMISSIONS);
   }
 
-  const base = getDefaultPermissionsForRole(rol);
+  const base = getDefaultPermissionsForRole(normalizedRol);
   if (!rawPermisos) return base;
 
   let parsed: any = rawPermisos;
-  if (typeof rawPermisos === 'string') {
+  if (parsed instanceof Uint8Array) {
     try {
-      parsed = JSON.parse(rawPermisos);
+      parsed = JSON.parse(new TextDecoder().decode(parsed));
+    } catch {
+      return base;
+    }
+  } else if (typeof parsed === 'string') {
+    try {
+      parsed = JSON.parse(parsed);
     } catch {
       return base;
     }

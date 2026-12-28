@@ -48,6 +48,9 @@ export default async function CheckoutPage() {
     <CheckoutClient
       initialVisitas={visitas}
       isAdmin={isAdmin}
+      canCreate={auth.isAdmin || auth.permisos.checkout.crear}
+      canEdit={auth.isAdmin || auth.permisos.checkout.editar}
+      canDelete={auth.isAdmin || auth.permisos.checkout.eliminar}
       currentUserId={auth.id}
       clientes={clientes}
       usuarios={usuarios}

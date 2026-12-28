@@ -38,6 +38,8 @@ import {
 interface ProyectoKanbanCardProps {
   proyecto: ProyectoCard;
   isAdmin: boolean;
+  canEdit?: boolean;
+  canDelete?: boolean;
   onStatusChange: (proyectoId: number, nuevoEstado: ProyectoEstado) => void;
   onEdit: (proyecto: ProyectoCard) => void;
   onFacturar: (proyecto: ProyectoCard) => void;
@@ -67,6 +69,8 @@ interface ProyectoKanbanCardProps {
 export function ProyectoKanbanCard({
   proyecto,
   isAdmin,
+  canEdit = true,
+  canDelete = isAdmin,
   onStatusChange,
   onEdit,
   onFacturar,
@@ -399,18 +403,20 @@ export function ProyectoKanbanCard({
               </Button>
             )}
 
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              onClick={() => onEdit(proyecto)}
-              className="h-8 w-8 bg-white text-zinc-600 hover:text-zinc-900 shrink-0"
-              title="Editar proyecto"
-            >
-              <Pencil className="w-3.5 h-3.5" />
-            </Button>
+            {canEdit && (
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                onClick={() => onEdit(proyecto)}
+                className="h-8 w-8 bg-white text-zinc-600 hover:text-zinc-900 shrink-0"
+                title="Editar proyecto"
+              >
+                <Pencil className="w-3.5 h-3.5" />
+              </Button>
+            )}
 
-            {isAdmin && onDelete && (
+            {canDelete && onDelete && (
               <Button
                 type="button"
                 variant="outline"

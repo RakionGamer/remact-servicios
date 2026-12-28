@@ -22,8 +22,11 @@ export default async function ProyectosPage({
   }
 
   const isAdmin = auth.isAdmin || auth.permisos.proyectos.ver_costos;
+  const canCreate = auth.isAdmin || auth.permisos.proyectos.crear;
+  const canEdit = auth.isAdmin || auth.permisos.proyectos.editar;
+  const canDelete = auth.isAdmin || auth.permisos.proyectos.eliminar;
   const params = await searchParams;
-  const showArchivados = auth.isAdmin && params?.archivados === 'true';
+  const showArchivados = (isAdmin || canEdit) && params?.archivados === 'true';
   const fromPresupuestoRaw = params?.fromPresupuesto ? parseInt(params.fromPresupuesto, 10) : null;
   const fromPresupuestoId =
     fromPresupuestoRaw && !Number.isNaN(fromPresupuestoRaw) ? fromPresupuestoRaw : null;
@@ -77,6 +80,9 @@ export default async function ProyectosPage({
       presupuestos={presupuestos}
       fromPresupuestoId={fromPresupuestoId}
       currentUserId={auth.id}
+      canCreate={canCreate}
+      canEdit={canEdit}
+      canDelete={canDelete}
       canChangeOthersStatus={auth.isAdmin || auth.permisos.proyectos.cambiar_estado_otros}
     />
   );

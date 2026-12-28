@@ -69,6 +69,9 @@ interface ProyectosKanbanBoardProps {
   presupuestos: SimplePresupuesto[];
   fromPresupuestoId?: number | null;
   currentUserId?: number;
+  canCreate?: boolean;
+  canEdit?: boolean;
+  canDelete?: boolean;
   canChangeOthersStatus?: boolean;
 }
 
@@ -127,6 +130,9 @@ export function ProyectosKanbanBoard({
   presupuestos,
   fromPresupuestoId = null,
   currentUserId = 0,
+  canCreate = true,
+  canEdit = true,
+  canDelete = isAdmin,
   canChangeOthersStatus = true,
 }: ProyectosKanbanBoardProps) {
   const router = useRouter();
@@ -600,7 +606,7 @@ export function ProyectosKanbanBoard({
             </button>
           </div>
 
-          {isAdmin && (
+          {(isAdmin || canEdit) && (
             <Button
               type="button"
               variant="outline"
@@ -630,15 +636,17 @@ export function ProyectosKanbanBoard({
             </Button>
           )}
 
-          <Button
-            type="button"
-            size="sm"
-            onClick={() => openNewModal('COTIZADO')}
-            className="bg-zinc-900 hover:bg-zinc-800 text-white shadow-sm font-medium h-9 px-3.5"
-          >
-            <Plus className="w-4 h-4 mr-1.5" />
-            Nuevo Proyecto
-          </Button>
+          {canCreate && (
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => openNewModal('COTIZADO')}
+              className="bg-zinc-900 hover:bg-zinc-800 text-white shadow-sm font-medium h-9 px-3.5"
+            >
+              <Plus className="w-4 h-4 mr-1.5" />
+              Nuevo Proyecto
+            </Button>
+          )}
         </div>
       </div>
 
@@ -826,6 +834,8 @@ export function ProyectosKanbanBoard({
         <ProyectosTableView
           proyectos={sortColumnCards(filteredProyectos)}
           isAdmin={isAdmin}
+          canEdit={canEdit}
+          canDelete={canDelete}
           onStatusChange={handleStatusChange}
           onEdit={openEditModal}
           onFacturar={openFacturarModal}
@@ -868,14 +878,16 @@ export function ProyectosKanbanBoard({
                       {colCards.length}
                     </span>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => openNewModal(col.id)}
-                    className="p-1 rounded-md text-zinc-500 hover:text-zinc-900 hover:bg-white/80 transition-colors shrink-0"
-                    title={`Nuevo proyecto en ${col.label}`}
-                  >
-                    <Plus className="w-4 h-4" />
-                  </button>
+                  {canCreate && (
+                    <button
+                      type="button"
+                      onClick={() => openNewModal(col.id)}
+                      className="p-1 rounded-md text-zinc-500 hover:text-zinc-900 hover:bg-white/80 transition-colors shrink-0"
+                      title={`Nuevo proyecto en ${col.label}`}
+                    >
+                      <Plus className="w-4 h-4" />
+                    </button>
+                  )}
                 </div>
                 {isAdmin && colTotalClp > 0 && (
                   <div className="mt-1 text-[11px] font-semibold text-zinc-600">
@@ -897,6 +909,8 @@ export function ProyectosKanbanBoard({
                       key={proyecto.id}
                       proyecto={proyecto}
                       isAdmin={isAdmin}
+                      canEdit={canEdit}
+                      canDelete={canDelete}
                       todayIso={todayIso}
                       onStatusChange={handleStatusChange}
                       onEdit={openEditModal}
@@ -1002,8 +1016,8 @@ export function ProyectosKanbanBoard({
         <CobranzaPendienteModal open={cobranzaOpen} onOpenChange={setCobranzaOpen} />
       )}
 
-      {/* Modal Confirmar Eliminación (Solo ADMIN) */}
-      {isAdmin && (
+      {/* Modal Confirmar Eliminación */}
+      {canDelete && (
         <Dialog
           open={Boolean(deleteTarget)}
           onOpenChange={(o) => !o && !deleting && setDeleteTarget(null)}

@@ -1,13 +1,20 @@
 import { getPresupuestoById } from '@/actions/presupuestos';
 import { redirect } from 'next/navigation';
 import EditPresupuestoClient from './EditPresupuestoClient';
-import { getSession } from '@/actions/auth';
+import { getCurrentUserAuth } from '@/actions/auth';
 
 export default async function EditarPresupuestoPage({ params }: { params: Promise<{ id: string }> }) {
+  const auth = await getCurrentUserAuth();
+  if (!auth) redirect('/');
+
   const resolvedParams = await params;
   const id = parseInt(resolvedParams.id, 10);
   if (isNaN(id)) {
     redirect('/dashboard/presupuestos');
+  }
+
+  if (!auth.isAdmin && !auth.permisos.presupuestos.editar) {
+    redirect(`/dashboard/presupuestos/${id}`);
   }
 
   const result = await getPresupuestoById(id);
@@ -28,7 +35,5 @@ export default async function EditarPresupuestoPage({ params }: { params: Promis
     );
   }
 
-  const session = await getSession();
-
-  return <EditPresupuestoClient initialData={presupuesto} userRole={session?.rol as string | undefined} />;
+  return <EditPresupuestoClient initialData={presupuesto} userRole={auth.rol} />;
 }

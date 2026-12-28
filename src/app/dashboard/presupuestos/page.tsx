@@ -1,4 +1,6 @@
 import { getPresupuestos } from '@/actions/presupuestos';
+import { getCurrentUserAuth } from '@/actions/auth';
+import { redirect } from 'next/navigation';
 import { SearchInput } from '@/components/ui/search-input';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
@@ -8,6 +10,16 @@ import { FolderArchive } from 'lucide-react';
 export const dynamic = 'force-dynamic';
 
 export default async function PresupuestosPage({ searchParams }: { searchParams: Promise<any> }) {
+  const auth = await getCurrentUserAuth();
+  if (!auth) redirect('/');
+  if (!auth.isAdmin && !auth.permisos.presupuestos.ver) {
+    redirect('/dashboard');
+  }
+
+  const canCreate = auth.isAdmin || auth.permisos.presupuestos.crear;
+  const canEdit = auth.isAdmin || auth.permisos.presupuestos.editar;
+  const canDelete = auth.isAdmin || auth.permisos.presupuestos.eliminar;
+
   const params = await searchParams;
   const rawQuery = params?.q?.trim() || '';
   const normalizeText = (text?: string | null) =>
@@ -47,6 +59,9 @@ export default async function PresupuestosPage({ searchParams }: { searchParams:
     <div className="space-y-6">
       <PresupuestosTable
         initialPresupuestos={presupuestos}
+        canCreate={canCreate}
+        canEdit={canEdit}
+        canDelete={canDelete}
         searchElement={
           <div className="flex gap-2 w-full items-center">
             <div className="flex-1">
@@ -68,11 +83,13 @@ export default async function PresupuestosPage({ searchParams }: { searchParams:
           </div>
         }
         headerAction={
-          <Button asChild className="bg-zinc-900 hover:bg-zinc-800 text-white shadow-sm font-medium w-full sm:w-auto h-auto py-3 sm:py-2">
-            <Link href="/dashboard/presupuestos/nuevo">
-              Nueva Pre-venta
-            </Link>
-          </Button>
+          canCreate ? (
+            <Button asChild className="bg-zinc-900 hover:bg-zinc-800 text-white shadow-sm font-medium w-full sm:w-auto h-auto py-3 sm:py-2">
+              <Link href="/dashboard/presupuestos/nuevo">
+                Nueva Pre-venta
+              </Link>
+            </Button>
+          ) : undefined
         }
       />
     </div>

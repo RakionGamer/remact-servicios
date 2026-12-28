@@ -1,5 +1,5 @@
 import { notFound, redirect } from 'next/navigation';
-import { getSession } from '@/actions/auth';
+import { getCurrentUserAuth } from '@/actions/auth';
 import { getProyectoById } from '@/actions/proyectos';
 import { getClientes } from '@/actions/clientes';
 import { getUsuarios } from '@/actions/usuarios';
@@ -13,9 +13,12 @@ export default async function ProyectoDetailPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const session = await getSession();
-  if (!session) {
+  const auth = await getCurrentUserAuth();
+  if (!auth) {
     redirect('/');
+  }
+  if (!auth.isAdmin && !auth.permisos.proyectos.ver) {
+    redirect('/dashboard');
   }
 
   const resolved = await params;
@@ -35,7 +38,9 @@ export default async function ProyectoDetailPage({
     return notFound();
   }
 
-  const isAdmin = session.rol === 'ADMIN';
+  const isAdmin = auth.isAdmin || auth.permisos.proyectos.ver_costos;
+  const canEdit = auth.isAdmin || auth.permisos.proyectos.editar;
+  const canDelete = auth.isAdmin || auth.permisos.proyectos.eliminar;
 
   const clientes = (clientesRes.success && clientesRes.data ? clientesRes.data : []).map(
     (c: any) => ({
@@ -72,6 +77,8 @@ export default async function ProyectoDetailPage({
     <ProyectoDetailClient
       proyecto={proyectoRes.data}
       isAdmin={isAdmin}
+      canEdit={canEdit}
+      canDelete={canDelete}
       clientes={clientes}
       usuarios={usuarios}
       presupuestos={presupuestos}

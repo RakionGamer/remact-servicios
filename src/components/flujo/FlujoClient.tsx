@@ -67,6 +67,9 @@ import { toast } from 'sonner';
 
 interface FlujoClientProps {
   initialMovimientos: FlujoMovimiento[];
+  canCreate?: boolean;
+  canEdit?: boolean;
+  canDelete?: boolean;
 }
 
 function FlujoSearchInput({
@@ -133,7 +136,12 @@ function isIsoInRange(isoDate: string | null, range: DateRange | undefined): boo
   return target >= fromDate;
 }
 
-export function FlujoClient({ initialMovimientos }: FlujoClientProps) {
+export function FlujoClient({
+  initialMovimientos,
+  canCreate = true,
+  canEdit = true,
+  canDelete = true,
+}: FlujoClientProps) {
   const router = useRouter();
   const [movimientos, setMovimientos] = useState<FlujoMovimiento[]>(initialMovimientos);
 
@@ -444,6 +452,7 @@ export function FlujoClient({ initialMovimientos }: FlujoClientProps) {
   importFileRef.current = importCartolaFile;
 
   useEffect(() => {
+    if (!canCreate) return;
     let dragDepth = 0;
 
     const onDragEnter = (e: DragEvent) => {
@@ -488,7 +497,7 @@ export function FlujoClient({ initialMovimientos }: FlujoClientProps) {
       window.removeEventListener('dragleave', onDragLeave);
       window.removeEventListener('drop', onDrop);
     };
-  }, []);
+  }, [canCreate]);
 
   return (
     <div className="relative w-full max-w-full space-y-5">
@@ -518,28 +527,32 @@ export function FlujoClient({ initialMovimientos }: FlujoClientProps) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".xlsx,.xls"
-            className="hidden"
-            onChange={handleImportCartola}
-          />
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setImportModalOpen(true)}
-            disabled={importing}
-            className="bg-white h-9 px-3 text-zinc-700"
-          >
-            {importing ? (
-              <Loader2 className="w-4 h-4 mr-1.5 animate-spin" />
-            ) : (
-              <Upload className="w-4 h-4 mr-1.5" />
-            )}
-            Importar Cartola
-          </Button>
+          {canCreate && (
+            <>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".xlsx,.xls"
+                className="hidden"
+                onChange={handleImportCartola}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setImportModalOpen(true)}
+                disabled={importing}
+                className="bg-white h-9 px-3 text-zinc-700"
+              >
+                {importing ? (
+                  <Loader2 className="w-4 h-4 mr-1.5 animate-spin" />
+                ) : (
+                  <Upload className="w-4 h-4 mr-1.5" />
+                )}
+                Importar Cartola
+              </Button>
+            </>
+          )}
 
           <Button
             type="button"
@@ -557,18 +570,20 @@ export function FlujoClient({ initialMovimientos }: FlujoClientProps) {
             Exportar Excel
           </Button>
 
-          <Button
-            type="button"
-            size="sm"
-            onClick={() => {
-              setEditingItem(null);
-              setFormOpen(true);
-            }}
-            className="bg-zinc-900 hover:bg-zinc-800 text-white shadow-sm font-medium h-9 px-3.5 shrink-0"
-          >
-            <Plus className="w-4 h-4 mr-1.5" />
-            Nuevo Movimiento
-          </Button>
+          {canCreate && (
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => {
+                setEditingItem(null);
+                setFormOpen(true);
+              }}
+              className="bg-zinc-900 hover:bg-zinc-800 text-white shadow-sm font-medium h-9 px-3.5 shrink-0"
+            >
+              <Plus className="w-4 h-4 mr-1.5" />
+              Nuevo Movimiento
+            </Button>
+          )}
         </div>
       </div>
 
@@ -837,40 +852,48 @@ export function FlujoClient({ initialMovimientos }: FlujoClientProps) {
                   </div>
                 </div>
 
-                <div className="flex items-center justify-end gap-1.5 pt-2 border-t border-zinc-100">
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    className={`h-8 w-8 bg-white ${
-                      m.destacado ? 'text-emerald-600 border-emerald-300' : 'text-zinc-400'
-                    }`}
-                    onClick={() => handleToggleDestacado(m)}
-                    title={m.destacado ? 'Quitar resaltado' : 'Resaltar fila'}
-                  >
-                    <Star className={`w-3.5 h-3.5 ${m.destacado ? 'fill-emerald-500' : ''}`} />
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    className="h-8 w-8 bg-white text-zinc-600 hover:text-zinc-900"
-                    onClick={() => {
-                      setEditingItem(m);
-                      setFormOpen(true);
-                    }}
-                    title="Editar movimiento"
-                  >
-                    <Pencil className="w-3.5 h-3.5" />
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    className="h-8 w-8 bg-white text-zinc-500 hover:text-zinc-900"
-                    onClick={() => setDeleteTarget(m)}
-                    title="Eliminar movimiento"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </Button>
-                </div>
+                {(canEdit || canDelete) && (
+                  <div className="flex items-center justify-end gap-1.5 pt-2 border-t border-zinc-100">
+                    {canEdit && (
+                      <>
+                        <Button
+                          variant="outline"
+                          size="icon"
+                          className={`h-8 w-8 bg-white ${
+                            m.destacado ? 'text-emerald-600 border-emerald-300' : 'text-zinc-400'
+                          }`}
+                          onClick={() => handleToggleDestacado(m)}
+                          title={m.destacado ? 'Quitar resaltado' : 'Resaltar fila'}
+                        >
+                          <Star className={`w-3.5 h-3.5 ${m.destacado ? 'fill-emerald-500' : ''}`} />
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="icon"
+                          className="h-8 w-8 bg-white text-zinc-600 hover:text-zinc-900"
+                          onClick={() => {
+                            setEditingItem(m);
+                            setFormOpen(true);
+                          }}
+                          title="Editar movimiento"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </Button>
+                      </>
+                    )}
+                    {canDelete && (
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        className="h-8 w-8 bg-white text-zinc-500 hover:text-zinc-900"
+                        onClick={() => setDeleteTarget(m)}
+                        title="Eliminar movimiento"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </Button>
+                    )}
+                  </div>
+                )}
               </div>
             ))}
           </div>
@@ -988,42 +1011,48 @@ export function FlujoClient({ initialMovimientos }: FlujoClientProps) {
 
                       <TableCell className="px-4 py-3.5 align-middle text-right">
                         <div className="inline-flex items-center justify-end gap-1">
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className={`h-8 w-8 ${
-                              m.destacado
-                                ? 'text-emerald-600 hover:text-emerald-700'
-                                : 'text-zinc-400 hover:text-zinc-900'
-                            }`}
-                            onClick={() => handleToggleDestacado(m)}
-                            title={m.destacado ? 'Quitar resaltado' : 'Resaltar fila'}
-                          >
-                            <Star
-                              className={`w-4 h-4 ${m.destacado ? 'fill-emerald-500' : ''}`}
-                            />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-8 w-8 text-zinc-500 hover:text-zinc-900"
-                            onClick={() => {
-                              setEditingItem(m);
-                              setFormOpen(true);
-                            }}
-                            title="Editar movimiento"
-                          >
-                            <Pencil className="w-4 h-4" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-8 w-8 text-zinc-400 hover:text-zinc-900"
-                            onClick={() => setDeleteTarget(m)}
-                            title="Eliminar movimiento"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </Button>
+                          {canEdit && (
+                            <>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className={`h-8 w-8 ${
+                                  m.destacado
+                                    ? 'text-emerald-600 hover:text-emerald-700'
+                                    : 'text-zinc-400 hover:text-zinc-900'
+                                }`}
+                                onClick={() => handleToggleDestacado(m)}
+                                title={m.destacado ? 'Quitar resaltado' : 'Resaltar fila'}
+                              >
+                                <Star
+                                  className={`w-4 h-4 ${m.destacado ? 'fill-emerald-500' : ''}`}
+                                />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-8 w-8 text-zinc-500 hover:text-zinc-900"
+                                onClick={() => {
+                                  setEditingItem(m);
+                                  setFormOpen(true);
+                                }}
+                                title="Editar movimiento"
+                              >
+                                <Pencil className="w-4 h-4" />
+                              </Button>
+                            </>
+                          )}
+                          {canDelete && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8 text-zinc-400 hover:text-zinc-900"
+                              onClick={() => setDeleteTarget(m)}
+                              title="Eliminar movimiento"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </Button>
+                          )}
                         </div>
                       </TableCell>
                     </TableRow>

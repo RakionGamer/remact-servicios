@@ -34,12 +34,17 @@ const currencyFormatter = new Intl.NumberFormat('es-CL', {
 export function ServiciosTable({
   initialServicios,
   searchElement,
-  headerAction
+  headerAction,
+  canEdit = true,
+  canDelete = true,
 }: {
   initialServicios: any[];
   searchElement?: React.ReactNode;
   headerAction?: React.ReactNode;
+  canEdit?: boolean;
+  canDelete?: boolean;
 }) {
+  const showActions = canEdit || canDelete;
   const [servicios, setServicios] = useState<any[]>(initialServicios);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState<number | 'all'>(20);
@@ -256,28 +261,34 @@ export function ServiciosTable({
                 <div className="font-bold text-emerald-700 text-lg">
                   {currencyFormatter.format(servicio.valor_unitario)}
                 </div>
-                <div className="flex items-center gap-1 bg-zinc-50 rounded-lg p-1 border border-zinc-100">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setEditingServicio(servicio)}
-                    title="Editar servicio"
-                    aria-label="Editar servicio"
-                    className="h-8 w-8 p-0 text-zinc-500 hover:text-zinc-800"
-                  >
-                    <Pencil className="w-4 h-4" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setDeleteId(servicio.id)}
-                    title="Eliminar servicio"
-                    aria-label="Eliminar servicio"
-                    className="h-8 w-8 p-0 text-red-500 hover:text-red-700 hover:bg-red-100"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </Button>
-                </div>
+                {showActions && (
+                  <div className="flex items-center gap-1 bg-zinc-50 rounded-lg p-1 border border-zinc-100">
+                    {canEdit && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setEditingServicio(servicio)}
+                        title="Editar servicio"
+                        aria-label="Editar servicio"
+                        className="h-8 w-8 p-0 text-zinc-500 hover:text-zinc-800"
+                      >
+                        <Pencil className="w-4 h-4" />
+                      </Button>
+                    )}
+                    {canDelete && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setDeleteId(servicio.id)}
+                        title="Eliminar servicio"
+                        aria-label="Eliminar servicio"
+                        className="h-8 w-8 p-0 text-red-500 hover:text-red-700 hover:bg-red-100"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
           ))
@@ -299,7 +310,7 @@ export function ServiciosTable({
               <TableHead>Zona</TableHead>
               <TableHead>Unidad</TableHead>
               <TableHead className="text-right">Valor Unitario</TableHead>
-              <TableHead className="text-right">Acciones</TableHead>
+              {showActions && <TableHead className="text-right">Acciones</TableHead>}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -328,30 +339,36 @@ export function ServiciosTable({
                   <TableCell className="text-right font-medium text-emerald-700">
                     {currencyFormatter.format(servicio.valor_unitario)}
                   </TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex justify-end items-center gap-1">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setEditingServicio(servicio)}
-                        title="Editar servicio"
-                        aria-label="Editar servicio"
-                        className="px-2 text-zinc-500 hover:text-zinc-800"
-                      >
-                        <Pencil className="w-4 h-4" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setDeleteId(servicio.id)}
-                        title="Eliminar servicio"
-                        aria-label="Eliminar servicio"
-                        className="px-2 text-zinc-500 hover:text-red-600 hover:bg-red-50"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </Button>
-                    </div>
-                  </TableCell>
+                  {showActions && (
+                    <TableCell className="text-right">
+                      <div className="flex justify-end items-center gap-1">
+                        {canEdit && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setEditingServicio(servicio)}
+                            title="Editar servicio"
+                            aria-label="Editar servicio"
+                            className="px-2 text-zinc-500 hover:text-zinc-800"
+                          >
+                            <Pencil className="w-4 h-4" />
+                          </Button>
+                        )}
+                        {canDelete && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setDeleteId(servicio.id)}
+                            title="Eliminar servicio"
+                            aria-label="Eliminar servicio"
+                            className="px-2 text-zinc-500 hover:text-red-600 hover:bg-red-50"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </Button>
+                        )}
+                      </div>
+                    </TableCell>
+                  )}
                 </TableRow>
               ))
             ) : (

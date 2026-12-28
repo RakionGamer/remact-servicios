@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import ExcelJS from 'exceljs';
 import pool from '@/lib/db';
-import { getSession } from '@/actions/auth';
+import { getCurrentUserAuth } from '@/actions/auth';
 import { formatDateCL } from '@/types/proyectos';
 
 export async function GET(request: NextRequest) {
-  const session = await getSession();
-  if (!session || session.rol !== 'ADMIN') {
+  const auth = await getCurrentUserAuth();
+  if (!auth || (!auth.isAdmin && !auth.permisos.flujo.ver)) {
     return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   }
 

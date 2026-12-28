@@ -2,6 +2,7 @@
 
 import pool from '@/lib/db';
 import { revalidatePath } from 'next/cache';
+import { getCurrentUserAuth } from '@/actions/auth';
 
 export async function getServicios() {
   try {
@@ -15,6 +16,11 @@ export async function getServicios() {
 
 export async function createServicio(data: any) {
   try {
+    const auth = await getCurrentUserAuth();
+    if (!auth || (!auth.isAdmin && !auth.permisos.servicios.crear)) {
+      return { success: false, error: 'No tienes permisos para crear servicios' };
+    }
+
     const { item, caracteristica, zona, unidad_medida, valor_unitario } = data;
     const [result] = await pool.query(
       `INSERT INTO servicios (item, caracteristica, zona, unidad_medida, valor_unitario) 
@@ -30,6 +36,11 @@ export async function createServicio(data: any) {
 
 export async function updateServicio(id: number, data: any) {
   try {
+    const auth = await getCurrentUserAuth();
+    if (!auth || (!auth.isAdmin && !auth.permisos.servicios.editar)) {
+      return { success: false, error: 'No tienes permisos para editar servicios' };
+    }
+
     const { item, caracteristica, zona, unidad_medida, valor_unitario } = data;
     await pool.query(
       `UPDATE servicios 
@@ -46,6 +57,11 @@ export async function updateServicio(id: number, data: any) {
 
 export async function deleteServicio(id: number) {
   try {
+    const auth = await getCurrentUserAuth();
+    if (!auth || (!auth.isAdmin && !auth.permisos.servicios.eliminar)) {
+      return { success: false, error: 'No tienes permisos para eliminar servicios' };
+    }
+
     await pool.query('DELETE FROM servicios WHERE id = ?', [id]);
     revalidatePath('/dashboard/servicios');
     return { success: true };

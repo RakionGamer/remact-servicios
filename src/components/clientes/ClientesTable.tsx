@@ -23,9 +23,18 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 interface Props {
   initialClientes: any[];
   isAdmin?: boolean;
+  canEdit?: boolean;
+  canDelete?: boolean;
 }
 
-export function ClientesTable({ initialClientes, isAdmin = false }: Props) {
+export function ClientesTable({
+  initialClientes,
+  isAdmin = false,
+  canEdit = true,
+  canDelete,
+}: Props) {
+  const allowDelete = canDelete ?? isAdmin;
+  const showActionsCol = canEdit || allowDelete;
   const [clientes, setClientes] = useState<any[]>(initialClientes);
   const [deleteId, setDeleteId] = useState<number | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -92,7 +101,7 @@ export function ClientesTable({ initialClientes, isAdmin = false }: Props) {
               <TableHead>Razón Social</TableHead>
               <TableHead>Tipo</TableHead>
               <TableHead>Teléfono</TableHead>
-              <TableHead className="text-right">Acciones</TableHead>
+              {showActionsCol && <TableHead className="text-right">Acciones</TableHead>}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -106,30 +115,34 @@ export function ClientesTable({ initialClientes, isAdmin = false }: Props) {
                         cliente.tipo_cliente}
                   </TableCell>
                   <TableCell>{cliente.telefono || '-'}</TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex justify-end items-center gap-1">
-                      <ClienteEditModal
-                        cliente={cliente}
-                        onOptimisticUpdate={handleOptimisticUpdate}
-                        onRevert={handleRevert}
-                        onSuccess={handleSuccess}
-                      />
-                      {isAdmin && (
-                        <Tooltip>
-                          <TooltipTrigger asChild>
-                            <Button
-                              variant="ghost" size="sm"
-                              onClick={() => setDeleteId(cliente.id)}
-                              className="px-2 text-zinc-500 hover:text-red-600 hover:bg-red-50"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </Button>
-                          </TooltipTrigger>
-                          <TooltipContent><p>Eliminar cliente</p></TooltipContent>
-                        </Tooltip>
-                      )}
-                    </div>
-                  </TableCell>
+                  {showActionsCol && (
+                    <TableCell className="text-right">
+                      <div className="flex justify-end items-center gap-1">
+                        {canEdit && (
+                          <ClienteEditModal
+                            cliente={cliente}
+                            onOptimisticUpdate={handleOptimisticUpdate}
+                            onRevert={handleRevert}
+                            onSuccess={handleSuccess}
+                          />
+                        )}
+                        {allowDelete && (
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button
+                                variant="ghost" size="sm"
+                                onClick={() => setDeleteId(cliente.id)}
+                                className="px-2 text-zinc-500 hover:text-red-600 hover:bg-red-50"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent><p>Eliminar cliente</p></TooltipContent>
+                          </Tooltip>
+                        )}
+                      </div>
+                    </TableCell>
+                  )}
                 </TableRow>
               ))
             ) : (

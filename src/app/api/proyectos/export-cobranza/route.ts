@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import ExcelJS from 'exceljs';
-import { getSession } from '@/actions/auth';
+import { getCurrentUserAuth } from '@/actions/auth';
 import { getCobranzaGlobal } from '@/actions/proyectos';
 import { ESTADOS_PAGO, formatDateCL } from '@/types/proyectos';
 
@@ -8,13 +8,13 @@ export const dynamic = 'force-dynamic';
 
 export async function GET(request: NextRequest) {
   try {
-    const session = await getSession();
-    if (!session) {
+    const auth = await getCurrentUserAuth();
+    if (!auth) {
       return NextResponse.json({ error: 'No autenticado' }, { status: 401 });
     }
-    if (session.rol !== 'ADMIN') {
+    if (!auth.isAdmin && !auth.permisos.proyectos.ver_costos) {
       return NextResponse.json(
-        { error: 'Solo administradores pueden exportar cobranza' },
+        { error: 'No tienes permisos para exportar cobranza' },
         { status: 403 }
       );
     }

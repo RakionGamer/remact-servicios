@@ -12,12 +12,22 @@ const VALID_BANCOS = ['SANTANDER', 'EFECTIVO'];
 async function getAuthContext() {
   const auth = await getCurrentUserAuth();
   if (!auth) {
-    return { authenticated: false as const, session: null, isAdmin: false };
+    return {
+      authenticated: false as const,
+      session: null,
+      isAdmin: false,
+      canCreate: false,
+      canEdit: false,
+      canDelete: false,
+    };
   }
   return {
     authenticated: auth.isAdmin || auth.permisos.checkout.ver,
     session: auth,
     isAdmin: auth.isAdmin,
+    canCreate: auth.isAdmin || auth.permisos.checkout.crear,
+    canEdit: auth.isAdmin || auth.permisos.checkout.editar,
+    canDelete: auth.isAdmin || auth.permisos.checkout.eliminar,
   };
 }
 
@@ -156,8 +166,8 @@ export async function createCheckoutVisita(data: {
 }) {
   try {
     const auth = await getAuthContext();
-    if (!auth.authenticated || !auth.session) {
-      return { success: false, error: 'No autorizado' };
+    if (!auth.authenticated || !auth.session || !auth.canCreate) {
+      return { success: false, error: 'No tienes permisos para crear visitas' };
     }
 
     const clienteNombre = (data.cliente_nombre || '').trim();
@@ -267,8 +277,8 @@ export async function updateCheckoutVisita(
 ) {
   try {
     const auth = await getAuthContext();
-    if (!auth.authenticated || !auth.session) {
-      return { success: false, error: 'No autorizado' };
+    if (!auth.authenticated || !auth.session || !auth.canEdit) {
+      return { success: false, error: 'No tienes permisos para editar visitas' };
     }
 
     const clienteNombre = (data.cliente_nombre || '').trim();
@@ -381,8 +391,8 @@ export async function updateCheckoutPago(
 ) {
   try {
     const auth = await getAuthContext();
-    if (!auth.authenticated || !auth.session) {
-      return { success: false, error: 'No autorizado' };
+    if (!auth.authenticated || !auth.session || !auth.canEdit) {
+      return { success: false, error: 'No tienes permisos para editar pagos de visitas' };
     }
 
     const precio = Math.max(0, Number(data.precio || 0));
@@ -436,7 +446,9 @@ export async function updateCheckoutPago(
 export async function updateCheckoutStatus(id: number, status: CheckoutStatus) {
   try {
     const auth = await getAuthContext();
-    if (!auth.authenticated) return { success: false, error: 'No autorizado' };
+    if (!auth.authenticated || !auth.canEdit) {
+      return { success: false, error: 'No tienes permisos para cambiar el estado de visitas' };
+    }
     if (!VALID_STATUSES.includes(status)) return { success: false, error: 'Estado inválido' };
 
     await pool.query('UPDATE checkout_visitas SET status = ? WHERE id = ?', [status, id]);
@@ -450,7 +462,9 @@ export async function updateCheckoutStatus(id: number, status: CheckoutStatus) {
 export async function toggleCheckoutCandado(id: number, candado: boolean) {
   try {
     const auth = await getAuthContext();
-    if (!auth.authenticated) return { success: false, error: 'No autorizado' };
+    if (!auth.authenticated || !auth.canEdit) {
+      return { success: false, error: 'No tienes permisos para editar visitas' };
+    }
 
     await pool.query('UPDATE checkout_visitas SET candado = ? WHERE id = ?', [
       candado ? 1 : 0,
@@ -466,8 +480,8 @@ export async function toggleCheckoutCandado(id: number, candado: boolean) {
 export async function deleteCheckoutVisita(id: number) {
   try {
     const auth = await getAuthContext();
-    if (!auth.authenticated || !auth.isAdmin) {
-      return { success: false, error: 'Solo administradores pueden eliminar visitas' };
+    if (!auth.authenticated || !auth.canDelete) {
+      return { success: false, error: 'No tienes permisos para eliminar visitas' };
     }
 
     const [rows] = await pool.query(

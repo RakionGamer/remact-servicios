@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import * as XLSX from 'xlsx';
 import { revalidatePath } from 'next/cache';
 import pool from '@/lib/db';
-import { getSession } from '@/actions/auth';
+import { getCurrentUserAuth } from '@/actions/auth';
 
 function normalizeHeader(value: unknown): string {
   return String(value ?? '')
@@ -66,8 +66,8 @@ function parseExcelDate(raw: unknown): string | null {
 
 export async function POST(request: NextRequest) {
   try {
-    const session = await getSession();
-    if (!session || session.rol !== 'ADMIN') {
+    const auth = await getCurrentUserAuth();
+    if (!auth || (!auth.isAdmin && !auth.permisos.flujo.crear)) {
       return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
     }
 
@@ -232,7 +232,7 @@ export async function POST(request: NextRequest) {
 
     let insertados = 0;
     let duplicados = 0;
-    const creadoPor = Number(session.id) || null;
+    const creadoPor = Number(auth.id) || null;
 
     const conn = await pool.getConnection();
     try {

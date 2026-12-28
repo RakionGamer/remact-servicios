@@ -489,8 +489,8 @@ export async function createProyecto(data: {
 }) {
   try {
     const auth = await getAuthContext();
-    if (!auth.authenticated || !auth.session) {
-      return { success: false, error: 'No autorizado' };
+    if (!auth.authenticated || !auth.session || !auth.canCreate) {
+      return { success: false, error: 'No tienes permisos para crear proyectos' };
     }
 
     const nombre = (data.nombre || '').trim();
@@ -601,8 +601,8 @@ export async function updateProyecto(
 ) {
   try {
     const auth = await getAuthContext();
-    if (!auth.authenticated) {
-      return { success: false, error: 'No autorizado' };
+    if (!auth.authenticated || !auth.canEdit) {
+      return { success: false, error: 'No tienes permisos para editar proyectos' };
     }
 
     const nombre = (data.nombre || '').trim();
@@ -813,8 +813,8 @@ export async function reorderProyectosKanban(
 export async function toggleArchivarProyecto(id: number, archivado: boolean) {
   try {
     const auth = await getAuthContext();
-    if (!auth.authenticated || !auth.isAdmin) {
-      return { success: false, error: 'Solo administradores pueden archivar proyectos' };
+    if (!auth.authenticated || !auth.canEdit) {
+      return { success: false, error: 'No tienes permisos para archivar proyectos' };
     }
 
     await pool.query('UPDATE proyectos SET archivado = ? WHERE id = ?', [archivado ? 1 : 0, id]);
@@ -829,8 +829,8 @@ export async function toggleArchivarProyecto(id: number, archivado: boolean) {
 export async function deleteProyecto(id: number) {
   try {
     const auth = await getAuthContext();
-    if (!auth.authenticated || !auth.isAdmin) {
-      return { success: false, error: 'Solo administradores pueden eliminar proyectos' };
+    if (!auth.authenticated || !auth.canDelete) {
+      return { success: false, error: 'No tienes permisos para eliminar proyectos' };
     }
 
     await pool.query('DELETE FROM proyectos WHERE id = ?', [id]);
@@ -856,8 +856,8 @@ export async function createProyectoItem(
 ) {
   try {
     const auth = await getAuthContext();
-    if (!auth.authenticated) {
-      return { success: false, error: 'No autorizado' };
+    if (!auth.authenticated || !auth.canEdit) {
+      return { success: false, error: 'No tienes permisos para agregar requerimientos' };
     }
 
     const descripcion = (data.descripcion || '').trim();
@@ -900,8 +900,8 @@ export async function updateProyectoItem(
 ) {
   try {
     const auth = await getAuthContext();
-    if (!auth.authenticated) {
-      return { success: false, error: 'No autorizado' };
+    if (!auth.authenticated || !auth.canEdit) {
+      return { success: false, error: 'No tienes permisos para editar requerimientos' };
     }
 
     const fields: string[] = [];
@@ -963,8 +963,8 @@ export async function toggleProyectoItemCompletado(
 export async function deleteProyectoItem(itemId: number, proyectoId: number) {
   try {
     const auth = await getAuthContext();
-    if (!auth.authenticated) {
-      return { success: false, error: 'No autorizado' };
+    if (!auth.authenticated || !auth.canEdit) {
+      return { success: false, error: 'No tienes permisos para eliminar requerimientos' };
     }
 
     await pool.query('DELETE FROM proyecto_items WHERE id = ? AND proyecto_id = ?', [

@@ -30,7 +30,7 @@ export interface UsuarioVincularOption {
 export async function getPersonal() {
   try {
     const auth = await getCurrentUserAuth();
-    if (!auth || (!auth.isAdmin && !auth.permisos.personal.ver)) {
+    if (!auth || (!auth.isAdmin && !auth.permisos.personal.ver && !auth.permisos.nominas.ver)) {
       return { success: false, error: 'No autorizado', data: [] as PersonalRecord[] };
     }
 

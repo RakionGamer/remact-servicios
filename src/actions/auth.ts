@@ -102,7 +102,7 @@ export async function getCurrentUserAuth(): Promise<CurrentUserAuth | null> {
   if (!session?.id) return null;
 
   const userId = Number(session.id);
-  const fallbackRol = (String(session.rol || 'EMPLEADO') as UserRole);
+  const fallbackRol = (String(session.rol || 'EMPLEADO').trim().toUpperCase() as UserRole);
 
   try {
     const [rows] = await pool.query(
@@ -110,9 +110,9 @@ export async function getCurrentUserAuth(): Promise<CurrentUserAuth | null> {
       [userId]
     );
     const user = (rows as any[])[0];
-    if (!user || user.eliminado === 1) return null;
+    if (!user || Boolean(user.eliminado)) return null;
 
-    const rol = String(user.rol || fallbackRol) as UserRole;
+    const rol = String(user.rol || fallbackRol).trim().toUpperCase() as UserRole;
     return {
       id: Number(user.id),
       nombre: String(user.nombre || session.nombre || ''),
@@ -121,7 +121,8 @@ export async function getCurrentUserAuth(): Promise<CurrentUserAuth | null> {
       isAdmin: rol === 'ADMIN',
       permisos: resolvePermissions(rol, user.permisos),
     };
-  } catch {
+  } catch (err) {
+    console.error('Error loading user permissions in getCurrentUserAuth:', err);
     return {
       id: userId,
       nombre: String(session.nombre || ''),

@@ -8,9 +8,9 @@ import { toInputDate } from '@/types/proyectos';
 
 const VALID_MOVIMIENTOS: FlujoTipoMovimiento[] = ['INGRESO', 'EGRESO'];
 
-async function getAdminContext() {
+async function getFlujoContext(action: 'ver' | 'crear' | 'editar' | 'eliminar') {
   const auth = await getCurrentUserAuth();
-  if (!auth || (!auth.isAdmin && !auth.permisos.flujo.ver)) {
+  if (!auth || (!auth.isAdmin && !auth.permisos.flujo[action])) {
     return { authorized: false as const, session: null };
   }
   return { authorized: true as const, session: auth };
@@ -18,7 +18,7 @@ async function getAdminContext() {
 
 export async function getFlujoMovimientos() {
   try {
-    const auth = await getAdminContext();
+    const auth = await getFlujoContext('ver');
     if (!auth.authorized) {
       return { success: false, error: 'No autorizado', data: [] as FlujoMovimiento[] };
     }
@@ -63,9 +63,9 @@ export async function createFlujoMovimiento(data: {
   destacado?: boolean;
 }) {
   try {
-    const auth = await getAdminContext();
+    const auth = await getFlujoContext('crear');
     if (!auth.authorized || !auth.session) {
-      return { success: false, error: 'No autorizado' };
+      return { success: false, error: 'No tienes permisos para crear movimientos' };
     }
 
     const banco = (data.banco || '').trim().toUpperCase();
@@ -119,9 +119,9 @@ export async function updateFlujoMovimiento(
   }
 ) {
   try {
-    const auth = await getAdminContext();
+    const auth = await getFlujoContext('editar');
     if (!auth.authorized) {
-      return { success: false, error: 'No autorizado' };
+      return { success: false, error: 'No tienes permisos para editar movimientos' };
     }
 
     const banco = (data.banco || '').trim().toUpperCase();
@@ -163,8 +163,8 @@ export async function updateFlujoMovimiento(
 
 export async function toggleFlujoDestacado(id: number, destacado: boolean) {
   try {
-    const auth = await getAdminContext();
-    if (!auth.authorized) return { success: false, error: 'No autorizado' };
+    const auth = await getFlujoContext('editar');
+    if (!auth.authorized) return { success: false, error: 'No tienes permisos para editar movimientos' };
 
     await pool.query('UPDATE flujo_movimientos SET destacado = ? WHERE id = ?', [
       destacado ? 1 : 0,
@@ -179,9 +179,9 @@ export async function toggleFlujoDestacado(id: number, destacado: boolean) {
 
 export async function deleteFlujoMovimiento(id: number) {
   try {
-    const auth = await getAdminContext();
+    const auth = await getFlujoContext('eliminar');
     if (!auth.authorized) {
-      return { success: false, error: 'No autorizado' };
+      return { success: false, error: 'No tienes permisos para eliminar movimientos' };
     }
 
     await pool.query('DELETE FROM flujo_movimientos WHERE id = ?', [id]);

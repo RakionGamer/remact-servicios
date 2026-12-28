@@ -2,6 +2,7 @@
 
 import pool from '@/lib/db';
 import { revalidatePath } from 'next/cache';
+import { getCurrentUserAuth } from '@/actions/auth';
 
 export async function getInformes() {
   try {
@@ -67,6 +68,11 @@ import { getClienteById } from '@/actions/clientes';
 
 export async function createInforme(data: any) {
   try {
+    const auth = await getCurrentUserAuth();
+    if (!auth || (!auth.isAdmin && !auth.permisos.informes.crear)) {
+      return { success: false, error: 'No tienes permisos para crear informes' };
+    }
+
     const { 
       cliente_id, 
       solicitado_por, 
@@ -123,6 +129,11 @@ export async function createInforme(data: any) {
 
 export async function updateInforme(id: number, data: any) {
   try {
+    const auth = await getCurrentUserAuth();
+    if (!auth || (!auth.isAdmin && !auth.permisos.informes.editar)) {
+      return { success: false, error: 'No tienes permisos para editar informes' };
+    }
+
     const { 
       solicitado_por, 
       direccion_obra, 
@@ -176,9 +187,8 @@ export async function updateInforme(id: number, data: any) {
 
 export async function deleteInforme(id: number) {
   try {
-    const { getSession } = await import('@/actions/auth');
-    const session = await getSession();
-    if (session?.rol !== 'ADMIN') {
+    const auth = await getCurrentUserAuth();
+    if (!auth || (!auth.isAdmin && !auth.permisos.informes.eliminar)) {
       return { success: false, error: 'No tienes permisos para eliminar informes' };
     }
     await pool.query('DELETE FROM informes WHERE id = ?', [id]);

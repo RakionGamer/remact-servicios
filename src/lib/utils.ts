@@ -21,7 +21,10 @@ export function getAssignableUsers<T extends { nombre: string; rol: string }>(
   return usuarios
     .filter(
       (u) =>
-        (u.rol === 'ADMIN' || u.rol === 'VENDEDOR') &&
+        (u.rol === 'ADMIN' ||
+          u.rol === 'SUPERVISOR' ||
+          u.rol === 'VENDEDOR' ||
+          u.rol === 'EMPLEADO') &&
         !u.nombre.toLowerCase().includes('ricardo valera')
     )
     .sort((a, b) => {

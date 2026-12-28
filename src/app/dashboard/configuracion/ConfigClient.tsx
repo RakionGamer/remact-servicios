@@ -8,7 +8,16 @@ import { Pencil, Save, Loader2, X } from 'lucide-react';
 import { updateConfiguracion } from '@/actions/configuracion';
 import { changePasswordAction } from '@/actions/usuarios';
 
-export function ConfigClient({ session, initialConfigs }: { session: any, initialConfigs: Record<string, string> }) {
+export function ConfigClient({
+  session,
+  initialConfigs,
+  canEditEmpresa,
+}: {
+  session: any;
+  initialConfigs: Record<string, string>;
+  canEditEmpresa?: boolean;
+}) {
+  const allowEditEmpresa = canEditEmpresa ?? (session?.rol === 'ADMIN');
   // Estado para la sección de empresa
   const [editingCompany, setEditingCompany] = useState(false);
   const [facturacion, setFacturacion] = useState(initialConfigs['DATOS_FACTURACION'] || '');
@@ -26,9 +35,13 @@ export function ConfigClient({ session, initialConfigs }: { session: any, initia
   const handleSaveCompany = async () => {
     setSavingCompany(true);
     setCompanyMsg('');
-    await updateConfiguracion('DATOS_FACTURACION', facturacion);
-    await updateConfiguracion('DATOS_PAGO', pago);
+    const r1 = await updateConfiguracion('DATOS_FACTURACION', facturacion);
+    const r2 = await updateConfiguracion('DATOS_PAGO', pago);
     setSavingCompany(false);
+    if (!r1.success || !r2.success) {
+      setCompanyMsg(r1.error || r2.error || 'Error al actualizar los datos.');
+      return;
+    }
     setEditingCompany(false);
     setCompanyMsg('Datos actualizados correctamente.');
     setTimeout(() => setCompanyMsg(''), 3000);
@@ -58,14 +71,14 @@ export function ConfigClient({ session, initialConfigs }: { session: any, initia
   return (
     <div className="grid lg:grid-cols-2 gap-8 mt-8 items-start">
       {/* SECCIÓN DATOS EMPRESA */}
-      {session?.rol === 'ADMIN' && (
+      {allowEditEmpresa && (
         <div className="bg-white p-8 rounded-2xl shadow-sm border border-zinc-200 relative">
           <div className="flex flex-col md:flex-row md:justify-between items-start mb-6 gap-4">
             <div>
               <h2 className="text-xl font-bold text-zinc-900">Datos de la Empresa</h2>
               <p className="text-sm text-zinc-500 mt-1">Esta información aparecerá al final de todos los presupuestos emitidos en PDF.</p>
             </div>
-            {session?.rol === 'ADMIN' && (
+            {allowEditEmpresa && (
               !editingCompany ? (
                 <Button variant="outline" size="sm" onClick={() => setEditingCompany(true)}>
                   <Pencil className="w-4 h-4 mr-2" /> Editar Textos

@@ -223,7 +223,7 @@ export function TareasClient({
 
   const asignadoOptions = useMemo(() => {
     const userOptions = usuarios
-      .filter((u) => u.rol === 'ADMIN' || u.rol === 'VENDEDOR')
+      .filter((u) => u.rol !== 'CLIENTE')
       .map((u) => ({
         value: `USER:${u.id}`,
         label: u.nombre,
@@ -1050,7 +1050,7 @@ export function TareasClient({
       />
 
       {/* Modal Confirmar Eliminación */}
-      {isAdmin && (
+      {canDelete && (
         <Dialog
           open={Boolean(deleteTarget)}
           onOpenChange={(o) => !o && !deleting && setDeleteTarget(null)}
