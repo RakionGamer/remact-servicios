@@ -4,6 +4,7 @@ import * as React from 'react';
 import { createPortal } from 'react-dom';
 
 interface ActiveTooltip {
+  id: number;
   text: string;
   targetRect: {
     left: number;
@@ -13,8 +14,17 @@ interface ActiveTooltip {
   };
 }
 
+interface TooltipCoords {
+  id: number;
+  left: number;
+  top: number;
+  placement: 'top' | 'bottom';
+  arrowLeft: number;
+}
+
 const MAX_TOOLTIP_WIDTH = 340;
 const VIEWPORT_PADDING = 12;
+const EXIT_DURATION_MS = 100;
 
 function isElementTruncated(el: HTMLElement): boolean {
   const style = window.getComputedStyle(el);
@@ -65,16 +75,21 @@ function findTruncatedTarget(start: EventTarget | null): HTMLElement | null {
 
 export function GlobalEllipsisTooltip() {
   const [tooltip, setTooltip] = React.useState<ActiveTooltip | null>(null);
-  const [coords, setCoords] = React.useState<{
-    left: number;
-    top: number;
-    placement: 'top' | 'bottom';
-    arrowLeft: number;
-  } | null>(null);
+  const [coords, setCoords] = React.useState<TooltipCoords | null>(null);
+  const [isClosing, setIsClosing] = React.useState(false);
 
   const tooltipRef = React.useRef<HTMLDivElement | null>(null);
   const activeElRef = React.useRef<HTMLElement | null>(null);
   const suppressedTitlesRef = React.useRef<Array<{ el: HTMLElement; title: string }>>([]);
+  const closeTimerRef = React.useRef<number | null>(null);
+  const nextIdRef = React.useRef(1);
+
+  const cancelCloseTimer = React.useCallback(() => {
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+  }, []);
 
   const restoreTitles = React.useCallback(() => {
     for (const item of suppressedTitlesRef.current) {
@@ -85,12 +100,29 @@ export function GlobalEllipsisTooltip() {
     suppressedTitlesRef.current = [];
   }, []);
 
-  const clearTooltip = React.useCallback(() => {
-    activeElRef.current = null;
-    restoreTitles();
-    setTooltip(null);
-    setCoords(null);
-  }, [restoreTitles]);
+  const clearTooltip = React.useCallback(
+    (immediate = false) => {
+      cancelCloseTimer();
+      activeElRef.current = null;
+      restoreTitles();
+
+      if (immediate) {
+        setIsClosing(false);
+        setTooltip(null);
+        setCoords(null);
+        return;
+      }
+
+      setIsClosing(true);
+      closeTimerRef.current = window.setTimeout(() => {
+        closeTimerRef.current = null;
+        setIsClosing(false);
+        setTooltip(null);
+        setCoords(null);
+      }, EXIT_DURATION_MS);
+    },
+    [cancelCloseTimer, restoreTitles]
+  );
 
   React.useLayoutEffect(() => {
     if (!tooltip || !tooltipRef.current) return;
@@ -118,7 +150,7 @@ export function GlobalEllipsisTooltip() {
       tipRect.width - 12
     );
 
-    setCoords({ left: clampedLeft, top, placement, arrowLeft });
+    setCoords({ id: tooltip.id, left: clampedLeft, top, placement, arrowLeft });
   }, [tooltip]);
 
   React.useEffect(() => {
@@ -147,11 +179,15 @@ export function GlobalEllipsisTooltip() {
       const text = getFullText(el);
       if (!text) return;
 
+      cancelCloseTimer();
+      setIsClosing(false);
       suppressNativeTitles(el);
       activeElRef.current = el;
 
       const rect = el.getBoundingClientRect();
+      const id = nextIdRef.current++;
       setTooltip({
+        id,
         text,
         targetRect: {
           left: rect.left,
@@ -169,7 +205,7 @@ export function GlobalEllipsisTooltip() {
           activeElRef.current &&
           !(e.target instanceof Node && activeElRef.current.contains(e.target))
         ) {
-          clearTooltip();
+          clearTooltip(false);
         }
         return;
       }
@@ -183,12 +219,12 @@ export function GlobalEllipsisTooltip() {
       if (!current) return;
       const related = e.relatedTarget as Node | null;
       if (related && current.contains(related)) return;
-      clearTooltip();
+      clearTooltip(false);
     };
 
     const handleDismiss = () => {
       if (activeElRef.current) {
-        clearTooltip();
+        clearTooltip(true);
       }
     };
 
@@ -206,11 +242,14 @@ export function GlobalEllipsisTooltip() {
       document.removeEventListener('mousedown', handleDismiss, true);
       document.removeEventListener('keydown', handleDismiss, true);
       window.removeEventListener('resize', handleDismiss);
+      cancelCloseTimer();
       restoreTitles();
     };
-  }, [clearTooltip, restoreTitles]);
+  }, [cancelCloseTimer, clearTooltip, restoreTitles]);
 
   if (!tooltip) return null;
+
+  const isPositioned = coords !== null && coords.id === tooltip.id;
 
   return createPortal(
     <div
@@ -218,23 +257,45 @@ export function GlobalEllipsisTooltip() {
       role="tooltip"
       style={{
         position: 'fixed',
-        left: coords ? coords.left : -9999,
-        top: coords ? coords.top : -9999,
+        left: isPositioned ? coords.left : -9999,
+        top: isPositioned ? coords.top : -9999,
         maxWidth: MAX_TOOLTIP_WIDTH,
-        visibility: coords ? 'visible' : 'hidden',
+        visibility: isPositioned ? 'visible' : 'hidden',
       }}
-      className="pointer-events-none z-[120] w-fit rounded-md bg-foreground px-3 py-1.5 text-xs text-background shadow-md whitespace-pre-wrap break-words leading-relaxed"
+      className="pointer-events-none z-[120] w-fit"
     >
-      <p>{tooltip.text}</p>
-      {coords && (
-        <span
-          aria-hidden="true"
-          style={{ left: coords.arrowLeft }}
-          className={`pointer-events-none absolute -translate-x-1/2 size-2.5 rotate-45 rounded-[2px] bg-foreground ${
-            coords.placement === 'top' ? '-bottom-1' : '-top-1'
-          }`}
-        />
-      )}
+      <div
+        key={isPositioned ? `${tooltip.id}-visible` : `${tooltip.id}-measure`}
+        data-side={isPositioned ? coords.placement : 'top'}
+        data-state={isClosing ? 'closed' : 'delayed-open'}
+        style={
+          isPositioned
+            ? {
+                transformOrigin: `${coords.arrowLeft}px ${
+                  coords.placement === 'top' ? '100%' : '0%'
+                }`,
+              }
+            : undefined
+        }
+        className={`relative w-fit rounded-md bg-foreground px-3 py-1.5 text-xs text-background shadow-md whitespace-pre-wrap break-words leading-relaxed ${
+          isPositioned
+            ? isClosing
+              ? 'animate-out fade-out-0 zoom-out-95 fill-mode-forwards duration-100'
+              : 'animate-in fade-in-0 zoom-in-95 data-[side=top]:slide-in-from-bottom-2 data-[side=bottom]:slide-in-from-top-2 duration-150'
+            : ''
+        }`}
+      >
+        <p>{tooltip.text}</p>
+        {isPositioned && (
+          <span
+            aria-hidden="true"
+            style={{ left: coords.arrowLeft }}
+            className={`pointer-events-none absolute -translate-x-1/2 size-2.5 rotate-45 rounded-[2px] bg-foreground ${
+              coords.placement === 'top' ? '-bottom-1' : '-top-1'
+            }`}
+          />
+        )}
+      </div>
     </div>,
     document.body
   );
