@@ -360,9 +360,9 @@ export function InsumosTable({
                 <TableHead className="w-[64px]">N°</TableHead>
                 <TableHead>Fecha</TableHead>
                 <TableHead>Material / Servicio</TableHead>
+                <TableHead>Precio</TableHead>
                 <TableHead>Proveedor</TableHead>
                 <TableHead>Registrado por</TableHead>
-                <TableHead className="text-right">Precio</TableHead>
                 {(canEdit || canDelete) && <TableHead className="text-right">Acciones</TableHead>}
               </TableRow>
             </TableHeader>
@@ -402,6 +402,9 @@ export function InsumosTable({
                           ) : null}
                         </div>
                       </TableCell>
+                      <TableCell className="font-semibold text-emerald-700 tabular-nums whitespace-nowrap">
+                        {formatCLP(item.precio)}
+                      </TableCell>
                       <TableCell>
                         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-zinc-100 text-zinc-700 border border-zinc-200">
                           <Truck className="w-3 h-3 text-zinc-500" />
@@ -410,9 +413,6 @@ export function InsumosTable({
                       </TableCell>
                       <TableCell className="text-zinc-900 font-medium whitespace-nowrap">
                         {item.creado_por_nombre}
-                      </TableCell>
-                      <TableCell className="text-right font-semibold text-emerald-700 tabular-nums whitespace-nowrap">
-                        {formatCLP(item.precio)}
                       </TableCell>
                       {(canEdit || canDelete) && (
                         <TableCell className="text-right">
