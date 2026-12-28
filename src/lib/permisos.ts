@@ -3,7 +3,9 @@ export type UserRole = 'ADMIN' | 'SUPERVISOR' | 'VENDEDOR' | 'EMPLEADO';
 export interface UserPermissions {
   inicio: { ver: boolean; ver_finanzas: boolean };
   clientes: { ver: boolean; crear: boolean; editar: boolean; eliminar: boolean };
+  proveedores: { ver: boolean; crear: boolean; editar: boolean; eliminar: boolean };
   servicios: { ver: boolean; crear: boolean; editar: boolean; eliminar: boolean };
+  insumos: { ver: boolean; crear: boolean; editar: boolean; eliminar: boolean };
   presupuestos: { ver: boolean; crear: boolean; editar: boolean; eliminar: boolean; aprobar: boolean };
   proyectos: {
     ver: boolean;
@@ -51,7 +53,9 @@ export const PERMISOS_MATRIZ_CONFIG: MatrixRowConfig[] = [
     especiales: [{ key: 'ver_finanzas', label: 'Ver saldos y flujo' }],
   },
   { modulo: 'clientes', label: 'Clientes', hasCrear: true, hasEditar: true, hasEliminar: true },
+  { modulo: 'proveedores', label: 'Proveedores', hasCrear: true, hasEditar: true, hasEliminar: true },
   { modulo: 'servicios', label: 'Servicios', hasCrear: true, hasEditar: true, hasEliminar: true },
+  { modulo: 'insumos', label: 'Insumos', hasCrear: true, hasEditar: true, hasEliminar: true },
   {
     modulo: 'presupuestos',
     label: 'Presupuestos',
@@ -94,7 +98,9 @@ export const PERMISOS_MATRIZ_CONFIG: MatrixRowConfig[] = [
 export const FULL_PERMISSIONS: UserPermissions = {
   inicio: { ver: true, ver_finanzas: true },
   clientes: { ver: true, crear: true, editar: true, eliminar: true },
+  proveedores: { ver: true, crear: true, editar: true, eliminar: true },
   servicios: { ver: true, crear: true, editar: true, eliminar: true },
+  insumos: { ver: true, crear: true, editar: true, eliminar: true },
   presupuestos: { ver: true, crear: true, editar: true, eliminar: true, aprobar: true },
   proyectos: {
     ver: true,
@@ -122,7 +128,9 @@ export function getDefaultPermissionsForRole(rol: string): UserPermissions {
       return {
         inicio: { ver: true, ver_finanzas: true },
         clientes: { ver: true, crear: true, editar: true, eliminar: true },
+        proveedores: { ver: true, crear: true, editar: true, eliminar: false },
         servicios: { ver: true, crear: true, editar: true, eliminar: true },
+        insumos: { ver: true, crear: true, editar: true, eliminar: false },
         presupuestos: { ver: true, crear: true, editar: true, eliminar: true, aprobar: true },
         proyectos: {
           ver: true,
@@ -144,7 +152,9 @@ export function getDefaultPermissionsForRole(rol: string): UserPermissions {
       return {
         inicio: { ver: true, ver_finanzas: false },
         clientes: { ver: true, crear: true, editar: true, eliminar: false },
+        proveedores: { ver: true, crear: true, editar: true, eliminar: false },
         servicios: { ver: false, crear: false, editar: false, eliminar: false },
+        insumos: { ver: true, crear: true, editar: true, eliminar: false },
         presupuestos: { ver: true, crear: true, editar: true, eliminar: true, aprobar: false },
         proyectos: {
           ver: true,
@@ -167,7 +177,9 @@ export function getDefaultPermissionsForRole(rol: string): UserPermissions {
       return {
         inicio: { ver: true, ver_finanzas: false },
         clientes: { ver: false, crear: false, editar: false, eliminar: false },
+        proveedores: { ver: false, crear: false, editar: false, eliminar: false },
         servicios: { ver: false, crear: false, editar: false, eliminar: false },
+        insumos: { ver: false, crear: false, editar: false, eliminar: false },
         presupuestos: { ver: false, crear: false, editar: false, eliminar: false, aprobar: false },
         proyectos: {
           ver: true,

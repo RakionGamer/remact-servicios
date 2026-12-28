@@ -11,7 +11,7 @@ import {
   SidebarFooter,
 } from '@/components/ui/sidebar';
 import Link from 'next/link';
-import { Home, Users, Briefcase, FileText, Shield, Settings, Calculator, FolderKanban, ClipboardCheck, ListTodo, Wallet, IdCard, Banknote } from 'lucide-react';
+import { Home, Users, Briefcase, FileText, Shield, Settings, Calculator, FolderKanban, ClipboardCheck, ListTodo, Wallet, IdCard, Banknote, Truck, Package } from 'lucide-react';
 import { getCurrentUserAuth } from '@/actions/auth';
 import { ModuloKey } from '@/lib/permisos';
 import { LogoutButton } from './LogoutButton';
@@ -22,7 +22,9 @@ const items: { title: string; url: string; icon: any; modulo?: ModuloKey; adminO
   { title: 'Personal', url: '/dashboard/personal', icon: IdCard, modulo: 'personal' },
   { title: 'Nóminas', url: '/dashboard/nominas', icon: Banknote, modulo: 'nominas' },
   { title: 'Clientes', url: '/dashboard/clientes', icon: Users, modulo: 'clientes' },
+  { title: 'Proveedores', url: '/dashboard/proveedores', icon: Truck, modulo: 'proveedores' },
   { title: 'Servicios', url: '/dashboard/servicios', icon: Briefcase, modulo: 'servicios' },
+  { title: 'Insumos', url: '/dashboard/insumos', icon: Package, modulo: 'insumos' },
   { title: 'Presupuestos', url: '/dashboard/presupuestos', icon: Calculator, modulo: 'presupuestos' },
   { title: 'Proyectos', url: '/dashboard/proyectos', icon: FolderKanban, modulo: 'proyectos' },
   { title: 'Checkout', url: '/dashboard/checkout', icon: ClipboardCheck, modulo: 'checkout' },
