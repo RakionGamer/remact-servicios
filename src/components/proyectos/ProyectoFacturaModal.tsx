@@ -28,8 +28,9 @@ import {
   formatCLP,
   toInputDate,
 } from '@/types/proyectos';
-import { CheckCircle2, Loader2 } from 'lucide-react';
+import { Check, CheckCircle2, Loader2 } from 'lucide-react';
 import { DatePickerField } from '@/components/proyectos/DatePickerField';
+import { BancoSelector } from '@/components/nominas/BancoSelector';
 import { toast } from 'sonner';
 
 interface ProyectoFacturaModalProps {
@@ -61,6 +62,9 @@ export function ProyectoFacturaModal({
   const [aplicaIva, setAplicaIva] = useState(true);
   const [montoPagado, setMontoPagado] = useState('0');
   const [estadoPago, setEstadoPago] = useState<FacturaEstadoPago>('PENDIENTE');
+  const [bancoPago, setBancoPago] = useState<string>('SANTANDER');
+  const [fechaPago, setFechaPago] = useState('');
+  const [registrarEnFlujo, setRegistrarEnFlujo] = useState<boolean>(true);
   const [notas, setNotas] = useState('');
 
   useEffect(() => {
@@ -73,11 +77,19 @@ export function ProyectoFacturaModal({
       setAplicaIva(factura.aplica_iva);
       setMontoPagado(String(factura.monto_pagado || 0));
       setEstadoPago(factura.estado_pago || 'PENDIENTE');
+      setBancoPago(factura.banco_pago === 'EFECTIVO' ? 'EFECTIVO' : 'SANTANDER');
+      setFechaPago(
+        toInputDate(factura.fecha_emision) || new Date().toISOString().substring(0, 10)
+      );
+      setRegistrarEnFlujo(
+        factura.flujo_movimiento_id ? true : factura.monto_pagado > 0 ? false : true
+      );
       setNotas(factura.notas || '');
     } else {
+      const today = new Date().toISOString().substring(0, 10);
       setNumeroFactura('');
       setDescripcion('');
-      setFechaEmision(new Date().toISOString().substring(0, 10));
+      setFechaEmision(today);
       setMontoNeto(
         saldoNetoPorFacturar > 0
           ? String(Math.round(saldoNetoPorFacturar))
@@ -88,6 +100,9 @@ export function ProyectoFacturaModal({
       setAplicaIva(true);
       setMontoPagado('0');
       setEstadoPago('PENDIENTE');
+      setBancoPago('SANTANDER');
+      setFechaPago(today);
+      setRegistrarEnFlujo(true);
       setNotas('');
     }
   }, [open, factura, proyectoNetoClp, saldoNetoPorFacturar]);
@@ -96,6 +111,8 @@ export function ProyectoFacturaModal({
   const parsedPagado = parseFloat(montoPagado) || 0;
   const calculados = calcularMontosProyecto(parsedNeto, aplicaIva, 'CLP', 19);
   const saldoPendiente = Math.max(calculados.total - parsedPagado, 0);
+  const showBancoSelector =
+    parsedPagado > 0 || estadoPago === 'PARCIAL' || estadoPago === 'PAGADO';
 
   const applyPreset = (ratio: number, label: string) => {
     const val = Math.round(proyectoNetoClp * ratio);
@@ -130,6 +147,8 @@ export function ProyectoFacturaModal({
     e.preventDefault();
     setSaving(true);
 
+    const hasPayment = parsedPagado > 0 && (estadoPago === 'PARCIAL' || estadoPago === 'PAGADO');
+
     const payload = {
       numero_factura: numeroFactura.trim() || null,
       descripcion: descripcion.trim() || null,
@@ -138,6 +157,9 @@ export function ProyectoFacturaModal({
       aplica_iva: aplicaIva,
       monto_pagado: parsedPagado,
       estado_pago: estadoPago,
+      banco_pago: hasPayment ? bancoPago : null,
+      fecha_pago: hasPayment ? fechaPago : null,
+      registrar_en_flujo: hasPayment ? registrarEnFlujo : false,
       notas: notas.trim() || null,
     };
 
@@ -287,8 +309,28 @@ export function ProyectoFacturaModal({
 
             <div className="grid sm:grid-cols-2 gap-3.5">
               <div className="space-y-1">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <label className="text-xs font-semibold text-zinc-700">Monto Pagado / Abono</label>
+                  {calculados.total > 0 && (
+                    <div className="flex items-center gap-2 text-[11px]">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleMontoPagadoChange(String(Math.round(calculados.total * 0.5)))
+                        }
+                        className="font-semibold text-zinc-600 hover:text-zinc-900 hover:underline"
+                      >
+                        50%
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleMontoPagadoChange(String(calculados.total))}
+                        className="font-semibold text-zinc-700 hover:text-zinc-900 hover:underline inline-flex items-center gap-0.5"
+                      >
+                        <CheckCircle2 className="w-3 h-3" /> 100%
+                      </button>
+                    </div>
+                  )}
                 </div>
                 <Input
                   type="number"
@@ -322,6 +364,53 @@ export function ProyectoFacturaModal({
                 </Select>
               </div>
             </div>
+
+            {showBancoSelector && (
+              <div className="rounded-lg border border-zinc-200 bg-zinc-50/70 p-3.5 space-y-3">
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-zinc-700 block">
+                    ¿Dónde ingresó el pago? <span className="text-rose-500">*</span>
+                  </label>
+                  <BancoSelector value={bancoPago} onChange={setBancoPago} />
+                </div>
+
+                {parsedPagado > 0 && (
+                  <div className="space-y-2.5 pt-1 border-t border-zinc-200/80">
+                    <button
+                      type="button"
+                      onClick={() => setRegistrarEnFlujo((prev) => !prev)}
+                      className="w-full flex items-center gap-2.5 p-2 rounded-md border border-zinc-200 bg-white text-left"
+                    >
+                      <span
+                        className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${
+                          registrarEnFlujo
+                            ? 'bg-zinc-900 border-zinc-900 text-white'
+                            : 'bg-white border-zinc-300'
+                        }`}
+                      >
+                        {registrarEnFlujo && <Check className="w-3 h-3" />}
+                      </span>
+                      <span className="text-xs font-medium text-zinc-800">
+                        Sumar ingreso en Flujo de Caja
+                      </span>
+                    </button>
+
+                    {registrarEnFlujo && (
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-medium text-zinc-600">
+                          Fecha del ingreso en Flujo de Caja
+                        </label>
+                        <DatePickerField
+                          value={fechaPago}
+                          onChange={setFechaPago}
+                          placeholder="Fecha de pago"
+                        />
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
 
             <div className="space-y-1">
               <label className="text-xs font-semibold text-zinc-700">Notas de cobranza</label>

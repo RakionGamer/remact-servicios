@@ -36,6 +36,8 @@ import {
   SimpleUsuario,
 } from '@/components/proyectos/ProyectoFormModal';
 import { ProyectoFacturaModal } from '@/components/proyectos/ProyectoFacturaModal';
+import { DatePickerField } from '@/components/proyectos/DatePickerField';
+import { BancoSelector } from '@/components/nominas/BancoSelector';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -67,6 +69,7 @@ import {
   Archive,
   ArchiveRestore,
   ArrowLeft,
+  Banknote,
   Building2,
   Calendar,
   Check,
@@ -134,6 +137,9 @@ export function ProyectoDetailClient({
   const [editingFactura, setEditingFactura] = useState<ProyectoFactura | null>(null);
   const [pagoDialogFactura, setPagoDialogFactura] = useState<ProyectoFactura | null>(null);
   const [pagoMontoInput, setPagoMontoInput] = useState('');
+  const [pagoBancoInput, setPagoBancoInput] = useState<string>('SANTANDER');
+  const [pagoFechaInput, setPagoFechaInput] = useState('');
+  const [pagoRegistrarFlujo, setPagoRegistrarFlujo] = useState<boolean>(true);
   const [pagoNotasInput, setPagoNotasInput] = useState('');
   const [savingPago, setSavingPago] = useState(false);
 
@@ -271,18 +277,29 @@ export function ProyectoDetailClient({
   const openPagoDialog = (f: ProyectoFactura) => {
     setPagoDialogFactura(f);
     setPagoMontoInput(String(f.total));
+    setPagoBancoInput(f.banco_pago === 'EFECTIVO' ? 'EFECTIVO' : 'SANTANDER');
+    setPagoFechaInput(new Date().toISOString().substring(0, 10));
+    setPagoRegistrarFlujo(
+      f.flujo_movimiento_id ? true : f.monto_pagado > 0 ? false : true
+    );
     setPagoNotasInput(f.notas || '');
   };
 
   const handleConfirmPago = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!pagoDialogFactura) return;
+    const montoNum = parseFloat(pagoMontoInput) || 0;
     setSavingPago(true);
     const res = await registrarPagoFactura(
       pagoDialogFactura.id,
       proyecto.id,
-      parseFloat(pagoMontoInput) || 0,
-      pagoNotasInput
+      montoNum,
+      pagoNotasInput,
+      {
+        banco_pago: montoNum > 0 ? pagoBancoInput : null,
+        fecha_pago: montoNum > 0 ? pagoFechaInput : null,
+        registrar_en_flujo: montoNum > 0 ? pagoRegistrarFlujo : false,
+      }
     );
     setSavingPago(false);
     if (!res.success) {
@@ -925,13 +942,30 @@ export function ProyectoDetailClient({
                                 {formatCLP(saldo)}
                               </TableCell>
                               <TableCell>
-                                <span
-                                  className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold border whitespace-nowrap ${
-                                    stCfg?.badgeClass || ''
-                                  }`}
-                                >
-                                  {stCfg?.label || f.estado_pago}
-                                </span>
+                                <div className="flex flex-col items-start gap-1">
+                                  <span
+                                    className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold border whitespace-nowrap ${
+                                      stCfg?.badgeClass || ''
+                                    }`}
+                                  >
+                                    {stCfg?.label || f.estado_pago}
+                                  </span>
+                                  {(f.estado_pago === 'PARCIAL' || f.estado_pago === 'PAGADO') &&
+                                    f.banco_pago && (
+                                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-zinc-200 bg-zinc-50 text-[10px] font-medium text-zinc-700 whitespace-nowrap">
+                                        {f.banco_pago === 'EFECTIVO' ? (
+                                          <Banknote className="w-3 h-3 text-emerald-500 shrink-0" />
+                                        ) : (
+                                          <img
+                                            src="/santander.svg"
+                                            alt="Santander"
+                                            className="w-3 h-3 shrink-0"
+                                          />
+                                        )}
+                                        {f.banco_pago === 'EFECTIVO' ? 'Efectivo' : 'Santander'}
+                                      </span>
+                                    )}
+                                </div>
                               </TableCell>
                               <TableCell className="text-right">
                                 <div className="inline-flex items-center gap-1">
@@ -1217,19 +1251,31 @@ export function ProyectoDetailClient({
             </DialogHeader>
             <form onSubmit={handleConfirmPago} className="space-y-4">
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <label className="text-xs font-semibold text-zinc-700">
                     Monto total pagado (CLP)
                   </label>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      pagoDialogFactura && setPagoMontoInput(String(pagoDialogFactura.total))
-                    }
-                    className="text-xs text-zinc-700 font-semibold hover:underline inline-flex items-center gap-1"
-                  >
-                    <CheckCircle2 className="w-3.5 h-3.5" /> Completar 100%
-                  </button>
+                  <div className="flex items-center gap-2.5 text-xs">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        pagoDialogFactura &&
+                        setPagoMontoInput(String(Math.round(pagoDialogFactura.total * 0.5)))
+                      }
+                      className="text-zinc-600 font-semibold hover:text-zinc-900 hover:underline"
+                    >
+                      50%
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        pagoDialogFactura && setPagoMontoInput(String(pagoDialogFactura.total))
+                      }
+                      className="text-zinc-700 font-semibold hover:underline inline-flex items-center gap-1"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5" /> Completar 100%
+                    </button>
+                  </div>
                 </div>
                 <Input
                   type="number"
@@ -1240,6 +1286,49 @@ export function ProyectoDetailClient({
                   onChange={(e) => setPagoMontoInput(e.target.value)}
                 />
               </div>
+
+              {(parseFloat(pagoMontoInput) || 0) > 0 && (
+                <div className="rounded-lg border border-zinc-200 bg-zinc-50/70 p-3 space-y-3">
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-zinc-700 block">
+                      ¿Dónde ingresó el pago? <span className="text-rose-500">*</span>
+                    </label>
+                    <BancoSelector value={pagoBancoInput} onChange={setPagoBancoInput} />
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setPagoRegistrarFlujo((prev) => !prev)}
+                    className="w-full flex items-center gap-2.5 p-2 rounded-md border border-zinc-200 bg-white text-left"
+                  >
+                    <span
+                      className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${
+                        pagoRegistrarFlujo
+                          ? 'bg-zinc-900 border-zinc-900 text-white'
+                          : 'bg-white border-zinc-300'
+                      }`}
+                    >
+                      {pagoRegistrarFlujo && <Check className="w-3 h-3" />}
+                    </span>
+                    <span className="text-xs font-medium text-zinc-800">
+                      Sumar ingreso en Flujo de Caja
+                    </span>
+                  </button>
+
+                  {pagoRegistrarFlujo && (
+                    <div className="space-y-1">
+                      <label className="text-[11px] font-medium text-zinc-600">
+                        Fecha del ingreso en Flujo de Caja
+                      </label>
+                      <DatePickerField
+                        value={pagoFechaInput}
+                        onChange={setPagoFechaInput}
+                        placeholder="Fecha de pago"
+                      />
+                    </div>
+                  )}
+                </div>
+              )}
 
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-zinc-700">Nota de pago</label>

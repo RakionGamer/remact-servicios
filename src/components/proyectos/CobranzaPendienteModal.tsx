@@ -27,7 +27,7 @@ import {
   formatCLP,
   formatDateCL,
 } from '@/types/proyectos';
-import { DollarSign, Download, ExternalLink, FileText, Loader2, Receipt, Search } from 'lucide-react';
+import { Banknote, DollarSign, Download, ExternalLink, FileText, Loader2, Receipt, Search } from 'lucide-react';
 import { toast } from 'sonner';
 
 interface CobranzaPendienteModalProps {
@@ -90,16 +90,29 @@ export function CobranzaPendienteModal({ open, onOpenChange }: CobranzaPendiente
     window.open(`/api/proyectos/export-cobranza?filtro=${filtro}`, '_blank');
   };
 
-  const getEstadoBadge = (estado: string) => {
+  const getEstadoBadge = (estado: string, bancoPago?: string | null) => {
     const cfg = ESTADOS_PAGO.find((e) => e.value === estado);
+    const showBanco = (estado === 'PARCIAL' || estado === 'PAGADO') && Boolean(bancoPago);
     return (
-      <span
-        className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border whitespace-nowrap ${
-          cfg?.badgeClass || 'bg-zinc-100 text-zinc-700 border-zinc-200'
-        }`}
-      >
-        {cfg?.label || estado}
-      </span>
+      <div className="flex flex-col items-start gap-1">
+        <span
+          className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border whitespace-nowrap ${
+            cfg?.badgeClass || 'bg-zinc-100 text-zinc-700 border-zinc-200'
+          }`}
+        >
+          {cfg?.label || estado}
+        </span>
+        {showBanco && (
+          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-zinc-200 bg-zinc-50 text-[10px] font-medium text-zinc-700 whitespace-nowrap">
+            {bancoPago === 'EFECTIVO' ? (
+              <Banknote className="w-3 h-3 text-emerald-500 shrink-0" />
+            ) : (
+              <img src="/santander.svg" alt="Santander" className="w-3 h-3 shrink-0" />
+            )}
+            {bancoPago === 'EFECTIVO' ? 'Efectivo' : 'Santander'}
+          </span>
+        )}
+      </div>
     );
   };
 
@@ -251,7 +264,7 @@ export function CobranzaPendienteModal({ open, onOpenChange }: CobranzaPendiente
                     <TableCell className="text-right text-sm tabular-nums font-semibold text-zinc-900">
                       {formatCLP(r.saldo_pendiente)}
                     </TableCell>
-                    <TableCell>{getEstadoBadge(r.estado_pago)}</TableCell>
+                    <TableCell>{getEstadoBadge(r.estado_pago, r.banco_pago)}</TableCell>
                     <TableCell className="text-xs text-zinc-600 max-w-[200px]">
                       <span className="line-clamp-2" title={r.notas || ''}>
                         {r.notas || '—'}

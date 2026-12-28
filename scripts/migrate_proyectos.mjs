@@ -28,6 +28,22 @@ async function migrate() {
     console.log('Ejecutando migración de tablas del módulo de Proyectos...');
     await connection.query(sql);
 
+    const addColumnIfMissing = async (columnSql, columnName) => {
+      try {
+        await connection.query(`ALTER TABLE proyecto_facturas ADD COLUMN ${columnSql}`);
+        console.log(`Columna proyecto_facturas.${columnName} agregada.`);
+      } catch (err) {
+        if (err?.code === 'ER_DUP_FIELDNAME') {
+          console.log(`La columna proyecto_facturas.${columnName} ya existe.`);
+        } else {
+          throw err;
+        }
+      }
+    };
+
+    await addColumnIfMissing('banco_pago VARCHAR(100) NULL AFTER estado_pago', 'banco_pago');
+    await addColumnIfMissing('flujo_movimiento_id INT NULL AFTER banco_pago', 'flujo_movimiento_id');
+
     const [tables] = await connection.query(`
       SHOW TABLES LIKE 'proyecto%'
     `);

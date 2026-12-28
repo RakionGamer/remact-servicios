@@ -126,6 +126,8 @@ export interface ProyectoFactura {
   total: number;
   monto_pagado: number;
   estado_pago: FacturaEstadoPago;
+  banco_pago: string | null;
+  flujo_movimiento_id: number | null;
   notas: string | null;
   created_at?: string;
   updated_at?: string;
@@ -189,6 +191,7 @@ export interface CobranzaResumenRow {
   monto_pagado: number;
   saldo_pendiente: number;
   estado_pago: FacturaEstadoPago;
+  banco_pago: string | null;
   notas: string | null;
 }
 

@@ -51,6 +51,7 @@ export async function GET(request: NextRequest) {
       { header: 'Pagado', key: 'monto_pagado', width: 16 },
       { header: 'Pendiente', key: 'saldo_pendiente', width: 16 },
       { header: 'Status', key: 'status', width: 20 },
+      { header: 'Cuenta / Medio', key: 'banco_pago', width: 16 },
       { header: 'Notas', key: 'notas', width: 34 },
     ];
 
@@ -79,6 +80,13 @@ export async function GET(request: NextRequest) {
         ? `${r.proyecto_nombre} — ${r.descripcion}`
         : r.proyecto_nombre;
 
+      const bancoLabel =
+        (r.estado_pago === 'PARCIAL' || r.estado_pago === 'PAGADO') && r.banco_pago
+          ? r.banco_pago === 'EFECTIVO'
+            ? 'Efectivo'
+            : 'Santander'
+          : '—';
+
       const added = sheet.addRow({
         factura: r.numero_factura || 'Sin N°',
         cliente: r.cliente_nombre || 'Sin cliente',
@@ -91,6 +99,7 @@ export async function GET(request: NextRequest) {
         monto_pagado: r.monto_pagado,
         saldo_pendiente: r.saldo_pendiente,
         status: statusLabel,
+        banco_pago: bancoLabel,
         notas: r.notas || '',
       });
 
@@ -132,6 +141,7 @@ export async function GET(request: NextRequest) {
       monto_pagado: sumPagado,
       saldo_pendiente: sumPendiente,
       status: '',
+      banco_pago: '',
       notas: '',
     });
 

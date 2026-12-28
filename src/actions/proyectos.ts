@@ -20,6 +20,132 @@ import {
 
 const VALID_CATEGORIAS: ItemCategoria[] = ['MATERIALES', 'PERSONAL', 'PERMISOS', 'OTROS'];
 const VALID_ESTADOS_PAGO: FacturaEstadoPago[] = ['PENDIENTE', 'EN_ESPERA', 'PARCIAL', 'PAGADO'];
+const VALID_BANCOS = ['SANTANDER', 'EFECTIVO'];
+
+let facturaColumnsChecked = false;
+
+async function ensureFacturaBancoColumns() {
+  if (facturaColumnsChecked) return;
+  const [cols] = await pool.query(`SHOW COLUMNS FROM proyecto_facturas LIKE 'banco_pago'`);
+  if ((cols as any[]).length === 0) {
+    try {
+      await pool.query(
+        'ALTER TABLE proyecto_facturas ADD COLUMN banco_pago VARCHAR(100) NULL AFTER estado_pago'
+      );
+    } catch (err: any) {
+      if (err?.code !== 'ER_DUP_FIELDNAME') throw err;
+    }
+  }
+  const [flujoCols] = await pool.query(
+    `SHOW COLUMNS FROM proyecto_facturas LIKE 'flujo_movimiento_id'`
+  );
+  if ((flujoCols as any[]).length === 0) {
+    try {
+      await pool.query(
+        'ALTER TABLE proyecto_facturas ADD COLUMN flujo_movimiento_id INT NULL AFTER banco_pago'
+      );
+    } catch (err: any) {
+      if (err?.code !== 'ER_DUP_FIELDNAME') throw err;
+    }
+  }
+  facturaColumnsChecked = true;
+}
+
+function revalidateFacturacionPaths(proyectoId?: number) {
+  revalidatePath('/dashboard/proyectos');
+  if (proyectoId) revalidatePath(`/dashboard/proyectos/${proyectoId}`);
+  revalidatePath('/dashboard/flujo');
+  revalidatePath('/dashboard');
+}
+
+async function syncFacturaFlujo(params: {
+  facturaId: number;
+  proyectoId: number;
+  numeroFactura: string | null;
+  descripcion: string | null;
+  fecha: string;
+  montoPagado: number;
+  estadoPago: FacturaEstadoPago;
+  bancoPago: string | null;
+  registrarEnFlujo: boolean;
+  existingFlujoId: number | null;
+  userId: number | null;
+}) {
+  const {
+    facturaId,
+    proyectoId,
+    numeroFactura,
+    descripcion,
+    fecha,
+    montoPagado,
+    estadoPago,
+    bancoPago,
+    registrarEnFlujo,
+    existingFlujoId,
+    userId,
+  } = params;
+
+  const hasPayment = montoPagado > 0 && (estadoPago === 'PARCIAL' || estadoPago === 'PAGADO');
+  const shouldHaveFlujo =
+    registrarEnFlujo && hasPayment && Boolean(bancoPago && VALID_BANCOS.includes(bancoPago));
+
+  if (shouldHaveFlujo && bancoPago) {
+    const [pRows] = await pool.query(
+      `SELECT p.nombre, COALESCE(c.razon_social, p.cliente_nombre) AS cliente_nombre
+       FROM proyectos p
+       LEFT JOIN clientes c ON p.cliente_id = c.id
+       WHERE p.id = ?
+       LIMIT 1`,
+      [proyectoId]
+    );
+    const pRow = (pRows as any[])[0];
+    const proyectoNombre = pRow?.nombre ? String(pRow.nombre) : `Proyecto #${proyectoId}`;
+    const clienteNombre = pRow?.cliente_nombre ? String(pRow.cliente_nombre) : '';
+    const facturaLabel = numeroFactura ? `Factura ${numeroFactura}` : `Cobro #${facturaId}`;
+    const proyectoLabel = clienteNombre ? `${proyectoNombre} (${clienteNombre})` : proyectoNombre;
+    const detalle = `${facturaLabel} - ${proyectoLabel}${descripcion ? ` · ${descripcion}` : ''}`.slice(
+      0,
+      500
+    );
+
+    if (existingFlujoId) {
+      const [existingRows] = await pool.query(
+        'SELECT id FROM flujo_movimientos WHERE id = ? LIMIT 1',
+        [existingFlujoId]
+      );
+      if ((existingRows as any[]).length > 0) {
+        await pool.query(
+          `UPDATE flujo_movimientos
+           SET banco = ?, monto = ?, movimiento = 'INGRESO', detalle = ?, fecha = ?
+           WHERE id = ?`,
+          [bancoPago, montoPagado, detalle, fecha, existingFlujoId]
+        );
+        return existingFlujoId;
+      }
+    }
+
+    const [insRes] = await pool.query(
+      `INSERT INTO flujo_movimientos (
+        banco, monto, movimiento, detalle, fecha, destacado, creado_por
+      ) VALUES (?, ?, 'INGRESO', ?, ?, 0, ?)`,
+      [bancoPago, montoPagado, detalle, fecha, userId]
+    );
+    const newFlujoId = Number((insRes as any).insertId);
+    await pool.query('UPDATE proyecto_facturas SET flujo_movimiento_id = ? WHERE id = ?', [
+      newFlujoId,
+      facturaId,
+    ]);
+    return newFlujoId;
+  }
+
+  if (existingFlujoId) {
+    await pool.query('UPDATE proyecto_facturas SET flujo_movimiento_id = NULL WHERE id = ?', [
+      facturaId,
+    ]);
+    await pool.query('DELETE FROM flujo_movimientos WHERE id = ?', [existingFlujoId]);
+  }
+  return null;
+}
 
 async function getAuthContext() {
   const auth = await getCurrentUserAuth();
@@ -291,6 +417,7 @@ export async function getProyectoById(id: number) {
 
     let facturas: ProyectoFactura[] = [];
     if (auth.isAdmin) {
+      await ensureFacturaBancoColumns();
       const [facturaRows] = await pool.query(
         `SELECT *
          FROM proyecto_facturas
@@ -311,6 +438,8 @@ export async function getProyectoById(id: number) {
         total: Number(f.total || 0),
         monto_pagado: Number(f.monto_pagado || 0),
         estado_pago: f.estado_pago as FacturaEstadoPago,
+        banco_pago: f.banco_pago ? String(f.banco_pago).toUpperCase() : null,
+        flujo_movimiento_id: f.flujo_movimiento_id ? Number(f.flujo_movimiento_id) : null,
         notas: f.notas || null,
         created_at: f.created_at ? new Date(f.created_at).toISOString() : undefined,
         updated_at: f.updated_at ? new Date(f.updated_at).toISOString() : undefined,
@@ -833,8 +962,20 @@ export async function deleteProyecto(id: number) {
       return { success: false, error: 'No tienes permisos para eliminar proyectos' };
     }
 
+    await ensureFacturaBancoColumns();
+    const [flujoRows] = await pool.query(
+      'SELECT flujo_movimiento_id FROM proyecto_facturas WHERE proyecto_id = ? AND flujo_movimiento_id IS NOT NULL',
+      [id]
+    );
+    const flujoIds = (flujoRows as any[])
+      .map((r) => Number(r.flujo_movimiento_id))
+      .filter((n) => Number.isFinite(n) && n > 0);
+
     await pool.query('DELETE FROM proyectos WHERE id = ?', [id]);
-    revalidatePath('/dashboard/proyectos');
+    if (flujoIds.length > 0) {
+      await pool.query('DELETE FROM flujo_movimientos WHERE id IN (?)', [flujoIds]);
+    }
+    revalidateFacturacionPaths();
     return { success: true };
   } catch (error: any) {
     return { success: false, error: error.message };
@@ -994,14 +1135,19 @@ export async function createProyectoFactura(
     aplica_iva?: boolean;
     monto_pagado?: number;
     estado_pago?: FacturaEstadoPago;
+    banco_pago?: string | null;
+    fecha_pago?: string | null;
+    registrar_en_flujo?: boolean;
     notas?: string | null;
   }
 ) {
   try {
     const auth = await getAuthContext();
-    if (!auth.authenticated || !auth.isAdmin) {
+    if (!auth.authenticated || !auth.isAdmin || !auth.session) {
       return { success: false, error: 'Solo administradores pueden gestionar facturación' };
     }
+
+    await ensureFacturaBancoColumns();
 
     const aplicaIva = data.aplica_iva !== undefined ? Boolean(data.aplica_iva) : true;
     const { monto_neto, iva_monto, total } = calcularMontosProyecto(
@@ -1021,32 +1167,65 @@ export async function createProyectoFactura(
     }
     const estadoPago = requestedEstado ?? deriveEstadoPago(total, montoPagado);
 
+    const normalizedBanco = data.banco_pago ? data.banco_pago.trim().toUpperCase() : null;
+    const hasPayment = montoPagado > 0 && (estadoPago === 'PARCIAL' || estadoPago === 'PAGADO');
+    if (hasPayment && (!normalizedBanco || !VALID_BANCOS.includes(normalizedBanco))) {
+      return {
+        success: false,
+        error: 'Selecciona a dónde ingresó el pago (Santander o Efectivo)',
+      };
+    }
+    const finalBancoPago = hasPayment ? normalizedBanco : null;
+    const numeroFactura = data.numero_factura?.trim() || null;
+    const descripcion = data.descripcion?.trim() || null;
+    const fechaEmision = data.fecha_emision || null;
+    const fechaFlujo =
+      (data.fecha_pago || '').trim() ||
+      fechaEmision ||
+      new Date().toISOString().substring(0, 10);
+
     const [result] = await pool.query(
       `
       INSERT INTO proyecto_facturas (
         proyecto_id, numero_factura, descripcion, fecha_emision,
-        monto_neto, aplica_iva, iva_monto, total, monto_pagado, estado_pago, notas
+        monto_neto, aplica_iva, iva_monto, total, monto_pagado, estado_pago, banco_pago, notas
       )
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `,
       [
         proyectoId,
-        data.numero_factura?.trim() || null,
-        data.descripcion?.trim() || null,
-        data.fecha_emision || null,
+        numeroFactura,
+        descripcion,
+        fechaEmision,
         monto_neto,
         aplicaIva ? 1 : 0,
         iva_monto,
         total,
         montoPagado,
         estadoPago,
+        finalBancoPago,
         data.notas?.trim() || null,
       ]
     );
 
-    revalidatePath('/dashboard/proyectos');
-    revalidatePath(`/dashboard/proyectos/${proyectoId}`);
-    return { success: true, insertId: Number((result as any).insertId) };
+    const insertId = Number((result as any).insertId);
+
+    await syncFacturaFlujo({
+      facturaId: insertId,
+      proyectoId,
+      numeroFactura,
+      descripcion,
+      fecha: fechaFlujo,
+      montoPagado,
+      estadoPago,
+      bancoPago: finalBancoPago,
+      registrarEnFlujo: Boolean(data.registrar_en_flujo),
+      existingFlujoId: null,
+      userId: Number(auth.session.id) || null,
+    });
+
+    revalidateFacturacionPaths(proyectoId);
+    return { success: true, insertId };
   } catch (error: any) {
     console.error('Error creating proyecto factura:', error);
     return { success: false, error: error.message };
@@ -1064,14 +1243,27 @@ export async function updateProyectoFactura(
     aplica_iva?: boolean;
     monto_pagado?: number;
     estado_pago?: FacturaEstadoPago;
+    banco_pago?: string | null;
+    fecha_pago?: string | null;
+    registrar_en_flujo?: boolean;
     notas?: string | null;
   }
 ) {
   try {
     const auth = await getAuthContext();
-    if (!auth.authenticated || !auth.isAdmin) {
+    if (!auth.authenticated || !auth.isAdmin || !auth.session) {
       return { success: false, error: 'Solo administradores pueden gestionar facturación' };
     }
+
+    await ensureFacturaBancoColumns();
+
+    const [currentRows] = await pool.query(
+      'SELECT flujo_movimiento_id FROM proyecto_facturas WHERE id = ? AND proyecto_id = ? LIMIT 1',
+      [facturaId, proyectoId]
+    );
+    const existingFlujoId = (currentRows as any[])[0]?.flujo_movimiento_id
+      ? Number((currentRows as any[])[0].flujo_movimiento_id)
+      : null;
 
     const aplicaIva = data.aplica_iva !== undefined ? Boolean(data.aplica_iva) : true;
     const { monto_neto, iva_monto, total } = calcularMontosProyecto(
@@ -1091,6 +1283,23 @@ export async function updateProyectoFactura(
     }
     const estadoPago = requestedEstado ?? deriveEstadoPago(total, montoPagado);
 
+    const normalizedBanco = data.banco_pago ? data.banco_pago.trim().toUpperCase() : null;
+    const hasPayment = montoPagado > 0 && (estadoPago === 'PARCIAL' || estadoPago === 'PAGADO');
+    if (hasPayment && (!normalizedBanco || !VALID_BANCOS.includes(normalizedBanco))) {
+      return {
+        success: false,
+        error: 'Selecciona a dónde ingresó el pago (Santander o Efectivo)',
+      };
+    }
+    const finalBancoPago = hasPayment ? normalizedBanco : null;
+    const numeroFactura = data.numero_factura?.trim() || null;
+    const descripcion = data.descripcion?.trim() || null;
+    const fechaEmision = data.fecha_emision || null;
+    const fechaFlujo =
+      (data.fecha_pago || '').trim() ||
+      fechaEmision ||
+      new Date().toISOString().substring(0, 10);
+
     await pool.query(
       `
       UPDATE proyecto_facturas
@@ -1104,27 +1313,45 @@ export async function updateProyectoFactura(
         total = ?,
         monto_pagado = ?,
         estado_pago = ?,
+        banco_pago = ?,
         notas = ?
       WHERE id = ? AND proyecto_id = ?
       `,
       [
-        data.numero_factura?.trim() || null,
-        data.descripcion?.trim() || null,
-        data.fecha_emision || null,
+        numeroFactura,
+        descripcion,
+        fechaEmision,
         monto_neto,
         aplicaIva ? 1 : 0,
         iva_monto,
         total,
         montoPagado,
         estadoPago,
+        finalBancoPago,
         data.notas?.trim() || null,
         facturaId,
         proyectoId,
       ]
     );
 
-    revalidatePath('/dashboard/proyectos');
-    revalidatePath(`/dashboard/proyectos/${proyectoId}`);
+    await syncFacturaFlujo({
+      facturaId,
+      proyectoId,
+      numeroFactura,
+      descripcion,
+      fecha: fechaFlujo,
+      montoPagado,
+      estadoPago,
+      bancoPago: finalBancoPago,
+      registrarEnFlujo:
+        data.registrar_en_flujo !== undefined
+          ? Boolean(data.registrar_en_flujo)
+          : Boolean(existingFlujoId),
+      existingFlujoId,
+      userId: Number(auth.session.id) || null,
+    });
+
+    revalidateFacturacionPaths(proyectoId);
     return { success: true };
   } catch (error: any) {
     console.error('Error updating proyecto factura:', error);
@@ -1136,16 +1363,26 @@ export async function registrarPagoFactura(
   facturaId: number,
   proyectoId: number,
   montoPagadoTotal: number,
-  notas?: string | null
+  notas?: string | null,
+  options?: {
+    banco_pago?: string | null;
+    fecha_pago?: string | null;
+    registrar_en_flujo?: boolean;
+  }
 ) {
   try {
     const auth = await getAuthContext();
-    if (!auth.authenticated || !auth.isAdmin) {
+    if (!auth.authenticated || !auth.isAdmin || !auth.session) {
       return { success: false, error: 'Solo administradores pueden registrar pagos' };
     }
 
+    await ensureFacturaBancoColumns();
+
     const [rows] = await pool.query(
-      'SELECT total, notas FROM proyecto_facturas WHERE id = ? AND proyecto_id = ? LIMIT 1',
+      `SELECT numero_factura, descripcion, fecha_emision, total, notas, banco_pago, flujo_movimiento_id
+       FROM proyecto_facturas
+       WHERE id = ? AND proyecto_id = ?
+       LIMIT 1`,
       [facturaId, proyectoId]
     );
     const list = rows as any[];
@@ -1153,20 +1390,60 @@ export async function registrarPagoFactura(
       return { success: false, error: 'Factura no encontrada' };
     }
 
-    const total = Number(list[0].total || 0);
+    const row = list[0];
+    const total = Number(row.total || 0);
     const pagado = Math.max(0, Math.round(Number(montoPagadoTotal || 0)));
     const estadoPago = deriveEstadoPago(total, pagado);
-    const finalNotas = notas !== undefined ? notas?.trim() || null : list[0].notas;
+    const finalNotas = notas !== undefined ? notas?.trim() || null : row.notas;
+
+    const requestedBanco =
+      options?.banco_pago !== undefined
+        ? options.banco_pago
+          ? options.banco_pago.trim().toUpperCase()
+          : null
+        : row.banco_pago
+        ? String(row.banco_pago).toUpperCase()
+        : null;
+
+    const hasPayment = pagado > 0 && (estadoPago === 'PARCIAL' || estadoPago === 'PAGADO');
+    if (hasPayment && (!requestedBanco || !VALID_BANCOS.includes(requestedBanco))) {
+      return {
+        success: false,
+        error: 'Selecciona a dónde ingresó el pago (Santander o Efectivo)',
+      };
+    }
+    const finalBancoPago = hasPayment ? requestedBanco : null;
+    const existingFlujoId = row.flujo_movimiento_id ? Number(row.flujo_movimiento_id) : null;
+    const fechaFlujo =
+      (options?.fecha_pago || '').trim() ||
+      serializeDate(row.fecha_emision) ||
+      new Date().toISOString().substring(0, 10);
 
     await pool.query(
       `UPDATE proyecto_facturas
-       SET monto_pagado = ?, estado_pago = ?, notas = ?
+       SET monto_pagado = ?, estado_pago = ?, banco_pago = ?, notas = ?
        WHERE id = ? AND proyecto_id = ?`,
-      [pagado, estadoPago, finalNotas, facturaId, proyectoId]
+      [pagado, estadoPago, finalBancoPago, finalNotas, facturaId, proyectoId]
     );
 
-    revalidatePath('/dashboard/proyectos');
-    revalidatePath(`/dashboard/proyectos/${proyectoId}`);
+    await syncFacturaFlujo({
+      facturaId,
+      proyectoId,
+      numeroFactura: row.numero_factura || null,
+      descripcion: row.descripcion || null,
+      fecha: fechaFlujo,
+      montoPagado: pagado,
+      estadoPago,
+      bancoPago: finalBancoPago,
+      registrarEnFlujo:
+        options?.registrar_en_flujo !== undefined
+          ? Boolean(options.registrar_en_flujo)
+          : Boolean(existingFlujoId),
+      existingFlujoId,
+      userId: Number(auth.session.id) || null,
+    });
+
+    revalidateFacturacionPaths(proyectoId);
     return { success: true };
   } catch (error: any) {
     return { success: false, error: error.message };
@@ -1180,13 +1457,26 @@ export async function deleteProyectoFactura(facturaId: number, proyectoId: numbe
       return { success: false, error: 'Solo administradores pueden eliminar facturas' };
     }
 
+    await ensureFacturaBancoColumns();
+
+    const [rows] = await pool.query(
+      'SELECT flujo_movimiento_id FROM proyecto_facturas WHERE id = ? AND proyecto_id = ? LIMIT 1',
+      [facturaId, proyectoId]
+    );
+    const flujoId = (rows as any[])[0]?.flujo_movimiento_id
+      ? Number((rows as any[])[0].flujo_movimiento_id)
+      : null;
+
     await pool.query('DELETE FROM proyecto_facturas WHERE id = ? AND proyecto_id = ?', [
       facturaId,
       proyectoId,
     ]);
 
-    revalidatePath('/dashboard/proyectos');
-    revalidatePath(`/dashboard/proyectos/${proyectoId}`);
+    if (flujoId) {
+      await pool.query('DELETE FROM flujo_movimientos WHERE id = ?', [flujoId]);
+    }
+
+    revalidateFacturacionPaths(proyectoId);
     return { success: true };
   } catch (error: any) {
     return { success: false, error: error.message };
@@ -1201,6 +1491,8 @@ export async function getCobranzaGlobal(
     if (!auth.authenticated || !auth.isAdmin) {
       return { success: false, error: 'Solo administradores pueden ver la cobranza', data: [] as CobranzaResumenRow[] };
     }
+
+    await ensureFacturaBancoColumns();
 
     let where = '1=1';
     if (filtro === 'PENDIENTES') {
@@ -1254,6 +1546,7 @@ export async function getCobranzaGlobal(
         monto_pagado: pagado,
         saldo_pendiente: saldo,
         estado_pago: r.estado_pago as FacturaEstadoPago,
+        banco_pago: r.banco_pago ? String(r.banco_pago).toUpperCase() : null,
         notas: r.notas || null,
       };
     });
