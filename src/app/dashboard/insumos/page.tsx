@@ -52,7 +52,8 @@ export default async function InsumosPage({
         normalizeText(i.material_servicio).includes(query) ||
         normalizeText(i.proveedor_nombre).includes(query) ||
         normalizeText(i.nota).includes(query) ||
-        normalizeText(i.creado_por_nombre).includes(query)
+        normalizeText(i.creado_por_nombre).includes(query) ||
+        i.id.toString().includes(query)
     );
   }
 
@@ -62,21 +63,6 @@ export default async function InsumosPage({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Insumos</h1>
-          <p className="text-sm text-zinc-500">
-            Registro de materiales y servicios por proveedor con historial de fecha y responsable.
-          </p>
-        </div>
-        {canCreate && (
-          <InsumoFormModal
-            proveedores={proveedores}
-            currentUserName={auth.nombre}
-          />
-        )}
-      </div>
-
       {!insumosRes.success && (
         <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
           No se pudo cargar el listado de insumos (
@@ -90,11 +76,22 @@ export default async function InsumosPage({
         currentUserName={auth.nombre}
         canEdit={canEdit}
         canDelete={canDelete}
+        headerAction={
+          canCreate ? (
+            <InsumoFormModal
+              proveedores={proveedores}
+              currentUserName={auth.nombre}
+            />
+          ) : undefined
+        }
         searchElement={
           <Suspense
-            fallback={<div className="h-10 w-full rounded-md bg-zinc-100 animate-pulse" />}
+            fallback={<div className="h-10 w-full sm:w-96 rounded-md bg-zinc-100 animate-pulse" />}
           >
-            <SearchInput placeholder="Buscar por material/servicio, proveedor, nota o usuario..." />
+            <SearchInput
+              placeholder="Buscar por N°, material/servicio, proveedor, nota o usuario..."
+              className="sm:w-96"
+            />
           </Suspense>
         }
       />

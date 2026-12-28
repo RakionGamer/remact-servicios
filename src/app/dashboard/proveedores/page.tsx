@@ -42,7 +42,8 @@ export default async function ProveedoresPage({
         normalizeText(p.direccion).includes(query) ||
         normalizeText(p.telefono).includes(query) ||
         normalizeText(p.correo).includes(query) ||
-        normalizeText(p.cuenta_pagar).includes(query)
+        normalizeText(p.cuenta_pagar).includes(query) ||
+        p.id.toString().includes(query)
     );
   }
 
@@ -52,27 +53,6 @@ export default async function ProveedoresPage({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Proveedores</h1>
-          <p className="text-sm text-zinc-500">
-            Directorio de proveedores, datos de contacto y cuentas de pago.
-          </p>
-        </div>
-        {canCreate && <ProveedorFormModal />}
-      </div>
-
-      <div className="flex items-center">
-        <Suspense
-          fallback={<div className="h-10 w-full sm:w-96 rounded-md bg-zinc-100 animate-pulse" />}
-        >
-          <SearchInput
-            placeholder="Buscar por nombre, RUT, dirección, teléfono, correo o cuenta..."
-            className="sm:w-96"
-          />
-        </Suspense>
-      </div>
-
       {!proveedoresRes.success && (
         <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
           No se pudo cargar el listado de proveedores (
@@ -84,6 +64,17 @@ export default async function ProveedoresPage({
         initialProveedores={proveedores}
         canEdit={canEdit}
         canDelete={canDelete}
+        headerAction={canCreate ? <ProveedorFormModal /> : undefined}
+        searchElement={
+          <Suspense
+            fallback={<div className="h-10 w-full sm:w-96 rounded-md bg-zinc-100 animate-pulse" />}
+          >
+            <SearchInput
+              placeholder="Buscar por N°, nombre, RUT, dirección, TLF, correo o cuenta..."
+              className="sm:w-96"
+            />
+          </Suspense>
+        }
       />
     </div>
   );
