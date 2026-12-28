@@ -3,6 +3,7 @@ import { Inter, Geist } from 'next/font/google';
 import './globals.css';
 import QueryProvider from '@/components/providers/QueryProvider';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import { GlobalEllipsisTooltip } from '@/components/ui/global-ellipsis-tooltip';
 import { cn } from "@/lib/utils";
 import PwaRegister from '@/components/PwaRegister';
 
@@ -33,6 +34,7 @@ export default function RootLayout({
         <QueryProvider>
           <TooltipProvider>
             {children}
+            <GlobalEllipsisTooltip />
             <Toaster position="top-center" />
           </TooltipProvider>
         </QueryProvider>

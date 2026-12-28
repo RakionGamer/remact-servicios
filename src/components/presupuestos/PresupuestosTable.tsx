@@ -12,7 +12,7 @@ import {
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { PresupuestoDeleteButton } from '@/components/presupuestos/PresupuestoDeleteButton';
-import { Pencil, ChevronLeft, ChevronRight, Eye, Copy, FolderArchive, ArchiveRestore, MapPin } from 'lucide-react';
+import { Pencil, ChevronLeft, ChevronRight, Eye, Copy, FolderArchive, ArchiveRestore, MapPin, Filter, RotateCcw } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { io as ClientIO } from 'socket.io-client';
 import {
@@ -69,6 +69,19 @@ export function PresupuestosTable({
 
   // Por ahora no filtramos por fecha por defecto para mostrar todos los presupuestos
   const [dateRange, setDateRange] = useState<DateRange | undefined>(undefined);
+  const [statusFilter, setStatusFilter] = useState<
+    'ALL' | 'BORRADOR' | 'COTIZACION' | 'PROYECTO_EN_MARCHA' | 'ESPERANDO_APROBACION' | 'RECHAZADO'
+  >('ALL');
+
+  const getEffectiveStatus = (
+    p: any
+  ): 'BORRADOR' | 'COTIZACION' | 'PROYECTO_EN_MARCHA' | 'ESPERANDO_APROBACION' | 'RECHAZADO' => {
+    if (p.proyecto_id) return 'PROYECTO_EN_MARCHA';
+    if (p.estado === 'APROBADO') return 'COTIZACION';
+    if (p.estado === 'ESPERANDO_APROBACION') return 'ESPERANDO_APROBACION';
+    if (p.estado === 'RECHAZADO') return 'RECHAZADO';
+    return 'BORRADOR';
+  };
 
   const getStatusBadge = (estado: string, proyectoId?: number | null) => {
     if (proyectoId) {
@@ -158,7 +171,7 @@ export function PresupuestosTable({
   };
 
   // Filter by date
-  const filteredPresupuestos = presupuestos.filter(p => {
+  const dateFilteredPresupuestos = presupuestos.filter(p => {
     if (!dateRange?.from) return true;
     if (!p.fecha_emision) return true;
     const isoStr = new Date(p.fecha_emision).toISOString();
@@ -177,6 +190,40 @@ export function PresupuestosTable({
     }
     return pDate >= fromDate;
   });
+
+  const statusCounts = dateFilteredPresupuestos.reduce(
+    (acc, p) => {
+      const st = getEffectiveStatus(p);
+      acc[st] += 1;
+      return acc;
+    },
+    {
+      BORRADOR: 0,
+      COTIZACION: 0,
+      PROYECTO_EN_MARCHA: 0,
+      ESPERANDO_APROBACION: 0,
+      RECHAZADO: 0,
+    }
+  );
+
+  const filteredPresupuestos =
+    statusFilter === 'ALL'
+      ? dateFilteredPresupuestos
+      : dateFilteredPresupuestos.filter((p) => getEffectiveStatus(p) === statusFilter);
+
+  const handleStatusFilterChange = (
+    next: 'ALL' | 'BORRADOR' | 'COTIZACION' | 'PROYECTO_EN_MARCHA' | 'ESPERANDO_APROBACION' | 'RECHAZADO'
+  ) => {
+    setStatusFilter(next);
+    setCurrentPage(1);
+  };
+
+  const handleDateRangeChange: React.Dispatch<React.SetStateAction<DateRange | undefined>> = (
+    next
+  ) => {
+    setDateRange(next);
+    setCurrentPage(1);
+  };
 
   const totalItems = filteredPresupuestos.length;
   const isAll = pageSize === 'all';
@@ -260,7 +307,7 @@ export function PresupuestosTable({
                 <span className="hidden sm:inline">registros</span>
               </div>
             </div>
-            <DatePickerWithRange date={dateRange} setDate={setDateRange} />
+            <DatePickerWithRange date={dateRange} setDate={handleDateRangeChange} />
           </div>
           <div className="flex items-center gap-4 flex-wrap sm:flex-nowrap w-full sm:w-auto justify-end">
             {headerAction}
@@ -290,6 +337,67 @@ export function PresupuestosTable({
               <span className="hidden sm:inline">registros</span>
             </div>
           </div>
+        </div>
+
+        {/* Botones de filtro por estado */}
+        <div className="flex flex-wrap items-center gap-1.5 px-1">
+          <span className="inline-flex items-center gap-1 text-xs font-semibold text-zinc-500 mr-1">
+            <Filter className="w-3.5 h-3.5" />
+            Estado:
+          </span>
+
+          {(
+            [
+              { id: 'ALL', label: 'Todos', count: dateFilteredPresupuestos.length, dot: null },
+              { id: 'BORRADOR', label: 'Pre-venta Borrador', count: statusCounts.BORRADOR, dot: 'bg-zinc-500' },
+              { id: 'COTIZACION', label: 'Cotización', count: statusCounts.COTIZACION, dot: 'bg-emerald-500' },
+              { id: 'PROYECTO_EN_MARCHA', label: 'Proyecto en marcha', count: statusCounts.PROYECTO_EN_MARCHA, dot: 'bg-indigo-500' },
+              ...(statusCounts.ESPERANDO_APROBACION > 0 || statusFilter === 'ESPERANDO_APROBACION'
+                ? [{ id: 'ESPERANDO_APROBACION' as const, label: 'En Autorización', count: statusCounts.ESPERANDO_APROBACION, dot: 'bg-amber-500' }]
+                : []),
+              ...(statusCounts.RECHAZADO > 0 || statusFilter === 'RECHAZADO'
+                ? [{ id: 'RECHAZADO' as const, label: 'Rechazado', count: statusCounts.RECHAZADO, dot: 'bg-rose-500' }]
+                : []),
+            ] as {
+              id: 'ALL' | 'BORRADOR' | 'COTIZACION' | 'PROYECTO_EN_MARCHA' | 'ESPERANDO_APROBACION' | 'RECHAZADO';
+              label: string;
+              count: number;
+              dot: string | null;
+            }[]
+          ).map((opt) => {
+            const active = statusFilter === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => handleStatusFilterChange(opt.id)}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border transition-colors ${
+                  active
+                    ? 'bg-zinc-900 text-white border-zinc-900 shadow-2xs'
+                    : 'bg-white text-zinc-700 border-zinc-200 hover:bg-zinc-50'
+                }`}
+              >
+                {opt.dot && <span className={`w-2 h-2 rounded-full ${opt.dot}`} />}
+                {opt.label}
+                <span className={active ? 'text-zinc-300' : 'text-zinc-400'}>({opt.count})</span>
+              </button>
+            );
+          })}
+
+          {(statusFilter !== 'ALL' || Boolean(dateRange?.from)) && (
+            <button
+              type="button"
+              onClick={() => {
+                setStatusFilter('ALL');
+                setDateRange(undefined);
+                setCurrentPage(1);
+              }}
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 transition-colors"
+            >
+              <RotateCcw className="w-3 h-3" />
+              Limpiar
+            </button>
+          )}
         </div>
 
         {/* Vista Móvil (Tarjetas) */}
