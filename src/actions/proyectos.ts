@@ -229,7 +229,7 @@ export async function getProyectosKanban(options?: { incluirArchivados?: boolean
             proyecto_id,
             COUNT(*) AS facturas_count,
             COALESCE(SUM(total), 0) AS total_facturado,
-            COALESCE(SUM(monto_pagado), 0) AS total_pagado,
+            COALESCE(SUM(CASE WHEN estado_pago = 'PAGADO' THEN GREATEST(total, monto_pagado) ELSE monto_pagado END), 0) AS total_pagado,
             COALESCE(SUM(CASE WHEN estado_pago != 'PAGADO' THEN GREATEST(total - monto_pagado, 0) ELSE 0 END), 0) AS pendiente_pago,
             GROUP_CONCAT(NULLIF(TRIM(numero_factura), '') ORDER BY id ASC SEPARATOR ', ') AS numeros_factura
           FROM proyecto_facturas
@@ -454,7 +454,14 @@ export async function getProyectoById(id: number) {
       ? facturas.reduce((acc, f) => acc + Number(f.total || 0), 0)
       : null;
     const totalPagado = auth.isAdmin
-      ? facturas.reduce((acc, f) => acc + Number(f.monto_pagado || 0), 0)
+      ? facturas.reduce(
+          (acc, f) =>
+            acc +
+            (f.estado_pago === 'PAGADO'
+              ? Math.max(Number(f.total || 0), Number(f.monto_pagado || 0))
+              : Number(f.monto_pagado || 0)),
+          0
+        )
       : null;
     const pendientePago = auth.isAdmin
       ? facturas.reduce(
@@ -700,6 +707,10 @@ export async function createProyecto(data: {
 
     const insertId = Number((result as any).insertId);
     revalidatePath('/dashboard/proyectos');
+    revalidatePath('/dashboard/presupuestos');
+    if (data.presupuesto_id) {
+      revalidatePath(`/dashboard/presupuestos/${data.presupuesto_id}`);
+    }
     return { success: true, insertId };
   } catch (error: any) {
     console.error('Error creating proyecto:', error);
@@ -824,6 +835,10 @@ export async function updateProyecto(
 
     revalidatePath('/dashboard/proyectos');
     revalidatePath(`/dashboard/proyectos/${id}`);
+    revalidatePath('/dashboard/presupuestos');
+    if (data.presupuesto_id) {
+      revalidatePath(`/dashboard/presupuestos/${data.presupuesto_id}`);
+    }
     return { success: true };
   } catch (error: any) {
     console.error('Error updating proyecto:', error);
@@ -976,6 +991,7 @@ export async function deleteProyecto(id: number) {
       await pool.query('DELETE FROM flujo_movimientos WHERE id IN (?)', [flujoIds]);
     }
     revalidateFacturacionPaths();
+    revalidatePath('/dashboard/presupuestos');
     return { success: true };
   } catch (error: any) {
     return { success: false, error: error.message };
@@ -1164,6 +1180,8 @@ export async function createProyectoFactura(
         : undefined;
     if (requestedEstado === 'PENDIENTE' || requestedEstado === 'EN_ESPERA') {
       montoPagado = 0;
+    } else if (requestedEstado === 'PAGADO' && total > 0 && montoPagado < total) {
+      montoPagado = total;
     }
     const estadoPago = requestedEstado ?? deriveEstadoPago(total, montoPagado);
 
@@ -1280,6 +1298,8 @@ export async function updateProyectoFactura(
         : undefined;
     if (requestedEstado === 'PENDIENTE' || requestedEstado === 'EN_ESPERA') {
       montoPagado = 0;
+    } else if (requestedEstado === 'PAGADO' && total > 0 && montoPagado < total) {
+      montoPagado = total;
     }
     const estadoPago = requestedEstado ?? deriveEstadoPago(total, montoPagado);
 

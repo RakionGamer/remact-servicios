@@ -378,7 +378,11 @@ export function ProyectoDetailClient({
         neto: acc.neto + f.monto_neto,
         iva: acc.iva + f.iva_monto,
         total: acc.total + f.total,
-        pagado: acc.pagado + f.monto_pagado,
+        pagado:
+          acc.pagado +
+          (f.estado_pago === 'PAGADO'
+            ? Math.max(f.total, f.monto_pagado)
+            : f.monto_pagado),
         pendiente:
           acc.pendiente + (f.estado_pago !== 'PAGADO' ? Math.max(f.total - f.monto_pagado, 0) : 0),
       }),

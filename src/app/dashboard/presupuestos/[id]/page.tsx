@@ -56,9 +56,14 @@ export default async function PresupuestoViewerPage({ params }: { params: Promis
   const emptyRowsCount = Math.max(0, 20 - (p.detalles?.length || 0));
   const emptyRows = Array.from({ length: emptyRowsCount });
 
-  const getStatusBadge = (estado: string) => {
+  const isCotizacion = p.estado === 'APROBADO' || Boolean(p.proyecto_id);
+
+  const getStatusBadge = (estado: string, proyectoId?: number | null) => {
+    if (proyectoId) {
+      return <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">Proyecto en marcha</span>;
+    }
     switch (estado) {
-      case 'APROBADO': return <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">Presupuesto Aprobado</span>;
+      case 'APROBADO': return <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">Cotización</span>;
       case 'RECHAZADO': return <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200">Pre-venta Rechazada</span>;
       case 'ESPERANDO_APROBACION': return <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">En Autorización</span>;
       case 'ACEPTADO_CLIENTE': return <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">Aceptado por Cliente</span>;
@@ -89,7 +94,7 @@ export default async function PresupuestoViewerPage({ params }: { params: Promis
             id="print-area"
             style={{
               fontFamily: 'Arial, Helvetica, sans-serif',
-              '--theme-color': p.estado === 'APROBADO' ? '#ed0e2c' : '#2563eb'
+              '--theme-color': isCotizacion ? '#ed0e2c' : '#2563eb'
             } as React.CSSProperties}
             className="p-4 sm:p-8 print:p-0 w-full h-full text-xs flex flex-col text-black bg-white relative"
           >
@@ -100,7 +105,7 @@ export default async function PresupuestoViewerPage({ params }: { params: Promis
               <div className="flex border-b-[1.5px]" style={{ borderColor: 'var(--theme-color)' }}>
                 <div className="flex-1 flex items-center justify-center">
                   <h1 className="text-xl font-bold underline tracking-wide" style={{ color: 'var(--theme-color)' }}>
-                    {p.estado === 'APROBADO' ? 'COTIZACIÓN DE PRESUPUESTO' : 'PREVENTA'}
+                    {isCotizacion ? 'COTIZACIÓN DE PRESUPUESTO' : 'PREVENTA'}
                   </h1>
                 </div>
                 <div className="border-l-[1.5px] flex items-center px-4 py-1 whitespace-nowrap" style={{ borderColor: 'var(--theme-color)' }}>
@@ -226,7 +231,7 @@ export default async function PresupuestoViewerPage({ params }: { params: Promis
               </tbody>
             </table>
 
-            {p.estado !== 'APROBADO' && (
+            {!isCotizacion && (
               <div className="mt-6 text-center text-[11px] font-bold uppercase px-2" style={{ color: 'var(--theme-color)' }}>
                 Este presupuesto está sujeto a cambios hasta ser aprobado por el cliente y la administración de Remactservicios
               </div>
@@ -247,13 +252,14 @@ export default async function PresupuestoViewerPage({ params }: { params: Promis
               </CardDescription>
             </div>
             <div className="mt-0">
-              {getStatusBadge(p.estado || 'BORRADOR')}
+              {getStatusBadge(p.estado || 'BORRADOR', p.proyecto_id)}
             </div>
           </CardHeader>
           <CardContent>
             <PresupuestoActions
               presupuestoId={p.id}
               estado={p.estado}
+              proyectoId={p.proyecto_id ? Number(p.proyecto_id) : null}
               canCreate={auth.isAdmin || auth.permisos.presupuestos.crear}
               canEdit={auth.isAdmin || auth.permisos.presupuestos.editar}
               canApprove={auth.isAdmin || auth.permisos.presupuestos.aprobar}

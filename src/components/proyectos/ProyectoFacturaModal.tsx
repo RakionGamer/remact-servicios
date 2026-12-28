@@ -124,7 +124,7 @@ export function ProyectoFacturaModal({
     setEstadoPago(nextEstado);
     if (nextEstado === 'PENDIENTE' || nextEstado === 'EN_ESPERA') {
       setMontoPagado('0');
-    } else if (nextEstado === 'PAGADO' && parsedPagado === 0 && calculados.total > 0) {
+    } else if (nextEstado === 'PAGADO' && calculados.total > 0 && parsedPagado < calculados.total) {
       setMontoPagado(String(calculados.total));
     }
   };

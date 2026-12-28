@@ -70,42 +70,49 @@ export function PresupuestosTable({
   // Por ahora no filtramos por fecha por defecto para mostrar todos los presupuestos
   const [dateRange, setDateRange] = useState<DateRange | undefined>(undefined);
 
-  const getStatusBadge = (estado: string) => {
+  const getStatusBadge = (estado: string, proyectoId?: number | null) => {
+    if (proyectoId) {
+      return (
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 whitespace-nowrap">
+          Proyecto en marcha
+        </span>
+      );
+    }
     switch (estado) {
       case 'APROBADO':
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-            Aprobado
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
+            Cotización
           </span>
         );
       case 'RECHAZADO':
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200 whitespace-nowrap">
             Rechazado
           </span>
         );
       case 'EN_REVISION':
       case 'SOLICITADO':
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-purple-50 text-purple-700 border border-purple-200">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-purple-50 text-purple-700 border border-purple-200 whitespace-nowrap">
             Solicitud Histórica
           </span>
         );
       case 'ESPERANDO_APROBACION':
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200 whitespace-nowrap">
             En Autorización
           </span>
         );
       case 'ACEPTADO_CLIENTE':
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 whitespace-nowrap">
             Aceptado por Cliente
           </span>
         );
       default: // BORRADOR
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-zinc-100 text-zinc-700 border border-zinc-300">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-zinc-100 text-zinc-700 border border-zinc-300 whitespace-nowrap">
             Pre-venta Borrador
           </span>
         );
@@ -322,7 +329,7 @@ export function PresupuestosTable({
                 <div className="flex items-center justify-between">
                   <div className="flex flex-col">
                     <span className="text-zinc-500 text-xs mb-0.5">Estado</span>
-                    {getStatusBadge(p.estado || 'BORRADOR')}
+                    {getStatusBadge(p.estado || 'BORRADOR', p.proyecto_id)}
                   </div>
                   <div className="flex flex-col text-right">
                     <span className="text-zinc-500 text-xs mb-0.5">Total</span>
@@ -386,7 +393,7 @@ export function PresupuestosTable({
                       )
                     ) : (
                       <>
-                        {p.estado === 'APROBADO' && canTogglePapelera && (
+                        {(p.estado === 'APROBADO' || Boolean(p.proyecto_id)) && canTogglePapelera && (
                           <Tooltip>
                             <TooltipTrigger asChild>
                               <Button
@@ -404,7 +411,7 @@ export function PresupuestosTable({
                             </TooltipContent>
                           </Tooltip>
                         )}
-                        {canDelete && (!p.estado || p.estado === 'BORRADOR' || p.estado === 'RECHAZADO' || p.estado === 'SOLICITADO' || p.estado === 'EN_REVISION') && (
+                        {canDelete && !p.proyecto_id && (!p.estado || p.estado === 'BORRADOR' || p.estado === 'RECHAZADO' || p.estado === 'SOLICITADO' || p.estado === 'EN_REVISION') && (
                           <Tooltip>
                             <TooltipTrigger asChild>
                               <Button
@@ -474,7 +481,7 @@ export function PresupuestosTable({
                     </TableCell>
                     <TableCell className="text-zinc-900 font-medium">{p.vendedor_nombre || 'SISTEMA'}</TableCell>
                     <TableCell>
-                      {getStatusBadge(p.estado || 'BORRADOR')}
+                      {getStatusBadge(p.estado || 'BORRADOR', p.proyecto_id)}
                     </TableCell>
                     <TableCell className="text-right font-medium text-emerald-700">
                       {new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP', minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(p.total)}
@@ -534,7 +541,7 @@ export function PresupuestosTable({
                           )
                         ) : (
                           <>
-                            {p.estado === 'APROBADO' && canTogglePapelera && (
+                            {(p.estado === 'APROBADO' || Boolean(p.proyecto_id)) && canTogglePapelera && (
                               <Tooltip>
                                 <TooltipTrigger asChild>
                                   <Button
@@ -552,7 +559,7 @@ export function PresupuestosTable({
                                 </TooltipContent>
                               </Tooltip>
                             )}
-                            {canDelete && (!p.estado || p.estado === 'BORRADOR' || p.estado === 'RECHAZADO' || p.estado === 'SOLICITADO' || p.estado === 'EN_REVISION') && (
+                            {canDelete && !p.proyecto_id && (!p.estado || p.estado === 'BORRADOR' || p.estado === 'RECHAZADO' || p.estado === 'SOLICITADO' || p.estado === 'EN_REVISION') && (
                               <Tooltip>
                                 <TooltipTrigger asChild>
                                   <Button

@@ -66,6 +66,7 @@ export default async function ProyectosPage({
       cliente_nombre: p.cliente_nombre || '',
       motivo_servicio: p.motivo_servicio || '',
       estado: p.estado || '',
+      proyecto_id: p.proyecto_id ? Number(p.proyecto_id) : null,
       total: Number(p.total || 0),
       fecha_emision: p.fecha_emision ? new Date(p.fecha_emision).toISOString().substring(0, 10) : null,
     }));

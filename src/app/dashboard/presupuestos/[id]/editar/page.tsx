@@ -27,6 +27,13 @@ export default async function EditarPresupuestoPage({ params }: { params: Promis
   }
 
   const presupuesto = result.data;
+  if (presupuesto.proyecto_id) {
+    return (
+      <div className="p-8 text-center text-amber-600 bg-amber-50 rounded-md border border-amber-200">
+        No puedes editar una cotización que ya tiene un proyecto en marcha (#{presupuesto.proyecto_id}).
+      </div>
+    );
+  }
   if (presupuesto.estado && !['BORRADOR', 'SOLICITADO', 'RECHAZADO', 'EN_REVISION'].includes(presupuesto.estado)) {
     return (
       <div className="p-8 text-center text-amber-600 bg-amber-50 rounded-md border border-amber-200">

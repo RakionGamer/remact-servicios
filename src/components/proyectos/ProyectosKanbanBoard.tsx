@@ -314,12 +314,14 @@ export function ProyectosKanbanBoard({
     ).length;
 
     let pendientePago = 0;
+    let totalCobrado = 0;
     let totalFacturado = 0;
     let gananciaEstimada = 0;
 
     for (const p of proyectos) {
       if (p.archivado) continue;
       pendientePago += Number(p.pendiente_pago || 0);
+      totalCobrado += Number(p.total_pagado || 0);
       totalFacturado += Number(p.total_facturado || 0);
       if (p.costo_total !== null) {
         const rent = calcularRentabilidadProyecto({
@@ -334,7 +336,7 @@ export function ProyectosKanbanBoard({
       }
     }
 
-    return { activos, pendientePago, totalFacturado, gananciaEstimada };
+    return { activos, pendientePago, totalCobrado, totalFacturado, gananciaEstimada };
   }, [proyectos, isAdmin]);
 
   // Lógica unificada de movimiento y reordenamiento
@@ -680,12 +682,14 @@ export function ProyectosKanbanBoard({
 
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Total Facturado</CardTitle>
+              <CardTitle className="text-sm font-medium">Total Cobrado</CardTitle>
               <FileText className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold">{formatCLP(kpis.totalFacturado)}</div>
-              <p className="text-xs text-muted-foreground">Facturas registradas</p>
+              <div className="text-2xl font-bold">{formatCLP(kpis.totalCobrado)}</div>
+              <p className="text-xs text-muted-foreground">
+                Facturado total: {formatCLP(kpis.totalFacturado)}
+              </p>
             </CardContent>
           </Card>
 

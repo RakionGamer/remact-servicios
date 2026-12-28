@@ -19,6 +19,7 @@ import {
 interface Props {
   presupuestoId: number;
   estado: string;
+  proyectoId?: number | null;
   canCreate?: boolean;
   canEdit?: boolean;
   canApprove?: boolean;
@@ -29,6 +30,7 @@ interface Props {
 export function PresupuestoActions({
   presupuestoId,
   estado,
+  proyectoId,
   canCreate,
   canEdit,
   canApprove,
@@ -53,7 +55,7 @@ export function PresupuestoActions({
       let mensajeExito = 'Estado actualizado correctamente';
       if (nuevoEstado === 'EN_REVISION') mensajeExito = 'Enviado a revisión del cliente exitosamente';
       if (nuevoEstado === 'ESPERANDO_APROBACION') mensajeExito = 'Solicitud de aprobación enviada al administrador';
-      if (nuevoEstado === 'APROBADO') mensajeExito = 'El presupuesto ha sido aprobado';
+      if (nuevoEstado === 'APROBADO') mensajeExito = 'Convertido a Cotización exitosamente';
       if (nuevoEstado === 'RECHAZADO') mensajeExito = 'El presupuesto ha sido rechazado';
 
       toast.success(mensajeExito);
@@ -125,19 +127,31 @@ export function PresupuestoActions({
         </Button>
       )}
 
-      {allowCreateProyecto && (
+      {proyectoId ? (
         <Button
           variant="outline"
-          onClick={() => router.push(`/dashboard/proyectos?fromPresupuesto=${presupuestoId}`)}
+          onClick={() => router.push(`/dashboard/proyectos/${proyectoId}`)}
           disabled={loading}
           className="h-auto py-3 font-medium border-indigo-200 text-indigo-700 hover:bg-indigo-50 hover:text-indigo-800 w-full sm:flex-1 whitespace-normal"
         >
           <FolderKanban className="w-4 h-4 mr-2 shrink-0" />
-          <span>Crear Proyecto</span>
+          <span>Ver Proyecto #{proyectoId}</span>
         </Button>
+      ) : (
+        allowCreateProyecto && (
+          <Button
+            variant="outline"
+            onClick={() => router.push(`/dashboard/proyectos?fromPresupuesto=${presupuestoId}`)}
+            disabled={loading}
+            className="h-auto py-3 font-medium border-indigo-200 text-indigo-700 hover:bg-indigo-50 hover:text-indigo-800 w-full sm:flex-1 whitespace-normal"
+          >
+            <FolderKanban className="w-4 h-4 mr-2 shrink-0" />
+            <span>Crear Proyecto</span>
+          </Button>
+        )
       )}
 
-      {(estado === 'SOLICITADO') && allowEdit && (
+      {(estado === 'SOLICITADO') && !proyectoId && allowEdit && (
         <Button onClick={() => router.push(`/dashboard/presupuestos/${presupuestoId}/editar`)} className="h-auto py-3 bg-zinc-900 hover:bg-zinc-800 text-white shadow-sm font-medium w-full sm:flex-1 whitespace-normal">
           <Edit className="w-4 h-4 mr-2 shrink-0" /> <span>Tomar Solicitud y Cotizar</span>
         </Button>
@@ -145,7 +159,7 @@ export function PresupuestoActions({
 
       {(estado === 'BORRADOR' || estado === 'RECHAZADO' || estado === 'EN_REVISION') && (
         <>
-          {allowEdit && (
+          {allowEdit && !proyectoId && (
             <Button variant="outline" onClick={() => router.push(`/dashboard/presupuestos/${presupuestoId}/editar`)} className="h-auto py-3 font-medium border-zinc-300 w-full sm:flex-1 whitespace-normal">
               <Edit className="w-4 h-4 mr-2 shrink-0" /> <span>Editar Pre-venta</span>
             </Button>
@@ -153,7 +167,7 @@ export function PresupuestoActions({
           {allowApprove ? (
             <Button onClick={() => setConfirmAction('APROBADO')} disabled={loading} className="h-auto py-3 bg-zinc-900 hover:bg-zinc-800 text-white shadow-sm font-medium w-full sm:flex-1 whitespace-normal">
               {loading ? <Loader2 className="w-4 h-4 mr-2 animate-spin shrink-0" /> : <CheckCircle2 className="w-4 h-4 mr-2 shrink-0" />}
-              <span>Autorizar Pre-venta</span>
+              <span>Pasar a Cotización</span>
             </Button>
           ) : allowEdit ? (
             <Button onClick={() => setConfirmAction('ESPERANDO_APROBACION')} disabled={loading} className="h-auto py-3 bg-zinc-900 hover:bg-zinc-800 text-white shadow-sm font-medium w-full sm:flex-1 whitespace-normal">
@@ -172,7 +186,7 @@ export function PresupuestoActions({
           </Button>
           <Button onClick={() => setConfirmAction('APROBADO')} disabled={loading} className="h-auto py-3 bg-zinc-900 hover:bg-zinc-800 text-white shadow-sm font-medium w-full sm:flex-1 whitespace-normal">
             {loading ? <Loader2 className="w-4 h-4 mr-2 animate-spin shrink-0" /> : <CheckCircle2 className="w-4 h-4 mr-2 shrink-0" />}
-            <span>Autorizar Presupuesto</span>
+            <span>Pasar a Cotización</span>
           </Button>
         </>
       )}
@@ -183,7 +197,7 @@ export function PresupuestoActions({
             <DialogTitle>Confirmación</DialogTitle>
             <DialogDescription>
               {confirmAction === 'APROBADO'
-                ? '¿Estás seguro de autorizar esta pre-venta?'
+                ? '¿Estás seguro de pasar esta pre-venta a Cotización?'
                 : confirmAction === 'ESPERANDO_APROBACION'
                   ? '¿Estás seguro de enviar esta pre-venta?'
                   : confirmAction === 'RECHAZADO'

@@ -181,7 +181,8 @@ interface Props {
 }
 
 export function PresupuestoPDF({ presupuesto: p, configs, logoUrl }: Props) {
-  const themeColor = p.estado === 'APROBADO' ? '#ed0e2c' : '#2563eb';
+  const isCotizacion = p.estado === 'APROBADO' || Boolean(p.proyecto_id);
+  const themeColor = isCotizacion ? '#ed0e2c' : '#2563eb';
   const borderColorStyle = { borderColor: themeColor };
   const bgColorStyle = { backgroundColor: themeColor };
   const textColorStyle = { color: themeColor };
@@ -206,7 +207,7 @@ export function PresupuestoPDF({ presupuesto: p, configs, logoUrl }: Props) {
           <View style={[styles.topRow, borderColorStyle]}>
             <View style={styles.titleContainer}>
               <Text style={[styles.title, textColorStyle]}>
-                {p.estado === 'APROBADO' ? 'COTIZACIÓN DE PRESUPUESTO' : 'PREVENTA'}
+                {isCotizacion ? 'COTIZACIÓN DE PRESUPUESTO' : 'PREVENTA'}
               </Text>
             </View>
             <View style={[styles.numberContainer, borderColorStyle]}>
@@ -354,7 +355,7 @@ export function PresupuestoPDF({ presupuesto: p, configs, logoUrl }: Props) {
           </View>
         </View>
 
-        {p.estado !== 'APROBADO' && (
+        {!isCotizacion && (
           <Text style={[styles.footerNota, textColorStyle]}>
             Este presupuesto está sujeto a cambios hasta ser aprobado por el cliente y la administración de Remactservicios
           </Text>

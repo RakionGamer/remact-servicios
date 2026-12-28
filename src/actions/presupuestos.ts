@@ -13,7 +13,9 @@ export async function getPresupuestos() {
              COALESCE(p.cliente_razon_social, c.razon_social) as cliente_nombre, 
              COALESCE(p.cliente_identificador, c.identificador_fiscal) as cliente_rut,
              v.nombre as vendedor_nombre, a.nombre as aprobador_nombre,
-             COALESCE(NULLIF(TRIM(p.direccion_historica), ''), (SELECT direccion FROM direcciones_cliente dc WHERE dc.cliente_id = p.cliente_id ORDER BY es_principal DESC LIMIT 1)) as cliente_direccion
+             COALESCE(NULLIF(TRIM(p.direccion_historica), ''), (SELECT direccion FROM direcciones_cliente dc WHERE dc.cliente_id = p.cliente_id ORDER BY es_principal DESC LIMIT 1)) as cliente_direccion,
+             (SELECT pr.id FROM proyectos pr WHERE pr.presupuesto_id = p.id ORDER BY pr.id DESC LIMIT 1) as proyecto_id,
+             (SELECT pr.nombre FROM proyectos pr WHERE pr.presupuesto_id = p.id ORDER BY pr.id DESC LIMIT 1) as proyecto_nombre
       FROM presupuestos p
       LEFT JOIN clientes c ON p.cliente_id = c.id
       LEFT JOIN usuarios v ON p.vendedor_id = v.id
@@ -36,7 +38,9 @@ export async function getPresupuestoById(id: number) {
              COALESCE(p.cliente_telefono, c.telefono) as cliente_telefono, 
              COALESCE(p.cliente_correo, c.correo) as cliente_correo,
              v.nombre as vendedor_nombre, a.nombre as aprobador_nombre,
-             COALESCE(NULLIF(TRIM(p.direccion_historica), ''), (SELECT direccion FROM direcciones_cliente dc WHERE dc.cliente_id = p.cliente_id ORDER BY es_principal DESC LIMIT 1)) as cliente_direccion
+             COALESCE(NULLIF(TRIM(p.direccion_historica), ''), (SELECT direccion FROM direcciones_cliente dc WHERE dc.cliente_id = p.cliente_id ORDER BY es_principal DESC LIMIT 1)) as cliente_direccion,
+             (SELECT pr.id FROM proyectos pr WHERE pr.presupuesto_id = p.id ORDER BY pr.id DESC LIMIT 1) as proyecto_id,
+             (SELECT pr.nombre FROM proyectos pr WHERE pr.presupuesto_id = p.id ORDER BY pr.id DESC LIMIT 1) as proyecto_nombre
       FROM presupuestos p
       LEFT JOIN clientes c ON p.cliente_id = c.id
       LEFT JOIN usuarios v ON p.vendedor_id = v.id
@@ -124,7 +128,9 @@ export async function getPresupuestosByCliente(cliente_id: number) {
       SELECT p.*, 
              COALESCE(p.cliente_razon_social, c.razon_social) as cliente_nombre,
              v.nombre as vendedor_nombre, a.nombre as aprobador_nombre,
-             COALESCE(NULLIF(TRIM(p.direccion_historica), ''), (SELECT direccion FROM direcciones_cliente dc WHERE dc.cliente_id = p.cliente_id ORDER BY es_principal DESC LIMIT 1)) as cliente_direccion
+             COALESCE(NULLIF(TRIM(p.direccion_historica), ''), (SELECT direccion FROM direcciones_cliente dc WHERE dc.cliente_id = p.cliente_id ORDER BY es_principal DESC LIMIT 1)) as cliente_direccion,
+             (SELECT pr.id FROM proyectos pr WHERE pr.presupuesto_id = p.id ORDER BY pr.id DESC LIMIT 1) as proyecto_id,
+             (SELECT pr.nombre FROM proyectos pr WHERE pr.presupuesto_id = p.id ORDER BY pr.id DESC LIMIT 1) as proyecto_nombre
       FROM presupuestos p
       LEFT JOIN clientes c ON p.cliente_id = c.id
       LEFT JOIN usuarios v ON p.vendedor_id = v.id
@@ -178,6 +184,10 @@ export async function deletePresupuesto(id: number) {
     const [rows] = await connection.query('SELECT estado FROM presupuestos WHERE id = ?', [id]);
     const p = (rows as any[])[0];
     if (!p) throw new Error('Presupuesto no encontrado');
+    const [proyRows] = await connection.query('SELECT id FROM proyectos WHERE presupuesto_id = ? LIMIT 1', [id]);
+    if ((proyRows as any[]).length > 0) {
+      throw new Error('No se puede eliminar una cotización asociada a un proyecto en marcha');
+    }
     if (p.estado && p.estado !== 'BORRADOR' && p.estado !== 'RECHAZADO' && p.estado !== 'SOLICITADO' && p.estado !== 'EN_REVISION') {
       throw new Error('Solo se pueden eliminar presupuestos en borrador, solicitado, revisión o rechazado');
     }
@@ -210,6 +220,10 @@ export async function updatePresupuesto(id: number, data: any) {
     const [rows] = await connection.query('SELECT estado, vendedor_id FROM presupuestos WHERE id = ?', [id]);
     const p = (rows as any[])[0];
     if (!p) throw new Error('Presupuesto no encontrado');
+    const [proyRows] = await connection.query('SELECT id FROM proyectos WHERE presupuesto_id = ? LIMIT 1', [id]);
+    if ((proyRows as any[]).length > 0) {
+      throw new Error('No se puede modificar una cotización asociada a un proyecto en marcha');
+    }
     if (p.estado && p.estado !== 'BORRADOR' && p.estado !== 'RECHAZADO' && p.estado !== 'SOLICITADO' && p.estado !== 'EN_REVISION') {
       throw new Error('Solo se pueden modificar presupuestos en borrador, solicitado, revisión o rechazado');
     }

@@ -19,6 +19,7 @@ export interface SimplePresupuesto {
   cliente_nombre?: string;
   motivo_servicio?: string;
   estado?: string;
+  proyecto_id?: number | null;
   total?: number;
   fecha_emision?: string | null;
 }
@@ -71,15 +72,16 @@ export function PresupuestoSelectionModal({
     setTimeout(() => setQuery(''), 150);
   };
 
-  const getEstadoBadge = (estado?: string) => {
-    const label =
-      estado === 'APROBADO'
-        ? 'Aprobada'
-        : estado === 'RECHAZADO'
-        ? 'Rechazada'
-        : estado === 'ESPERANDO_APROBACION'
-        ? 'En autorización'
-        : 'Borrador';
+  const getEstadoBadge = (estado?: string, proyectoId?: number | null) => {
+    const label = proyectoId
+      ? 'Proyecto en marcha'
+      : estado === 'APROBADO'
+      ? 'Cotización'
+      : estado === 'RECHAZADO'
+      ? 'Rechazada'
+      : estado === 'ESPERANDO_APROBACION'
+      ? 'En autorización'
+      : 'Pre-venta Borrador';
 
     return (
       <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-zinc-100 text-zinc-700 border border-zinc-200">
@@ -137,7 +139,7 @@ export function PresupuestoSelectionModal({
               {(
                 [
                   { id: 'TODAS', label: 'Todas' },
-                  { id: 'APROBADO', label: 'Aprobadas' },
+                  { id: 'APROBADO', label: 'Cotizaciones' },
                   { id: 'OTRAS', label: 'Otras' },
                 ] as { id: FiltroEstadoPresupuesto; label: string }[]
               ).map((tab) => (
@@ -202,7 +204,7 @@ export function PresupuestoSelectionModal({
                       <span className="font-semibold text-sm text-zinc-900 tabular-nums">
                         #{p.id}
                       </span>
-                      {getEstadoBadge(p.estado)}
+                      {getEstadoBadge(p.estado, p.proyecto_id)}
                       {p.fecha_emision && (
                         <span className="inline-flex items-center gap-1 text-[11px] text-zinc-500 tabular-nums">
                           <Calendar className="w-3 h-3" />

@@ -79,7 +79,11 @@ export function CobranzaPendienteModal({ open, onOpenChange }: CobranzaPendiente
         neto: acc.neto + r.monto_neto,
         iva: acc.iva + r.iva_monto,
         total: acc.total + r.total,
-        pagado: acc.pagado + r.monto_pagado,
+        pagado:
+          acc.pagado +
+          (r.estado_pago === 'PAGADO'
+            ? Math.max(r.total, r.monto_pagado)
+            : r.monto_pagado),
         pendiente: acc.pendiente + r.saldo_pendiente,
       }),
       { neto: 0, iva: 0, total: 0, pagado: 0, pendiente: 0 }

@@ -32,7 +32,8 @@ export function PrintButton({ presupuestoId, clienteNombre, clienteCorreo, estad
       const link = document.createElement('a');
       link.href = url;
       
-      const prefix = estado === 'APROBADO' ? 'Cotizacion' : 'Preventa';
+      const isCotizacion = estado === 'APROBADO' || Boolean(presupuestoObj?.proyecto_id);
+      const prefix = isCotizacion ? 'Cotizacion' : 'Preventa';
       const cleanName = (clienteNombre || '').replace(/[^a-zA-Z0-9áéíóúÁÉÍÓÚñÑ ]/g, '').replace(/\s+/g, '_');
       const filename = `${prefix}_cod_${presupuestoId || ''}_${cleanName}.pdf`;
       
