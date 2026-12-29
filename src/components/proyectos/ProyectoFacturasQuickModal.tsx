@@ -9,6 +9,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import {
   deleteProyectoFactura,
   getProyectoById,
@@ -51,6 +52,7 @@ export function ProyectoFacturasQuickModal({
   const [selectedFactura, setSelectedFactura] = useState<ProyectoFactura | null>(null);
   const [payingFacturaId, setPayingFacturaId] = useState<number | null>(null);
   const [quickBanco, setQuickBanco] = useState<string>('SANTANDER');
+  const [quickMonto, setQuickMonto] = useState<string>('');
 
   const loadFacturas = useCallback(async () => {
     if (!proyectoId) return;
@@ -73,24 +75,29 @@ export function ProyectoFacturasQuickModal({
   const totalNetoFacturado = facturas.reduce((acc, f) => acc + f.monto_neto, 0);
   const saldoNetoPorFacturar = Math.max(proyectoNetoClp - totalNetoFacturado, 0);
 
-  const handleMarcarPagado = async (f: ProyectoFactura, banco: string) => {
+  const handleRegistrarPago = async (f: ProyectoFactura, montoVal: number, banco: string) => {
     if (!proyectoId) return;
+    if (!Number.isFinite(montoVal) || montoVal <= 0) {
+      toast.error('Ingresa un monto pagado mayor a $0');
+      return;
+    }
     setBusyId(f.id);
-    const res = await registrarPagoFactura(f.id, proyectoId, f.total, f.notas, {
+    const res = await registrarPagoFactura(f.id, proyectoId, montoVal, f.notas, {
       banco_pago: banco,
       fecha_pago: new Date().toISOString().substring(0, 10),
       registrar_en_flujo: f.flujo_movimiento_id ? true : f.monto_pagado > 0 ? false : true,
     });
     setBusyId(null);
     if (!res.success) {
-      toast.error(res.error || 'No se pudo marcar como pagada');
+      toast.error(res.error || 'No se pudo registrar el pago');
       return;
     }
     setPayingFacturaId(null);
+    const esCompleto = montoVal >= f.total;
     toast.success(
-      `Factura ${f.numero_factura || '#' + f.id} marcada como pagada (${
-        banco === 'EFECTIVO' ? 'Efectivo' : 'Santander'
-      })`
+      `Factura ${f.numero_factura || '#' + f.id}: ${
+        esCompleto ? 'pagada completa' : `abono de ${formatCLP(montoVal)}`
+      } (${banco === 'EFECTIVO' ? 'Efectivo' : 'Santander'})`
     );
     await loadFacturas();
     onUpdated();
@@ -201,6 +208,11 @@ export function ProyectoFacturasQuickModal({
                           <span>
                             Total: <strong className="text-zinc-900">{formatCLP(f.total)}</strong>
                           </span>
+                          {f.monto_pagado > 0 && f.estado_pago !== 'PAGADO' && (
+                            <span className="text-emerald-700">
+                              Cobrado: <strong>{formatCLP(f.monto_pagado)}</strong>
+                            </span>
+                          )}
                           {f.estado_pago !== 'PAGADO' && (
                             <span>
                               Pendiente: <strong className="text-zinc-900">{formatCLP(saldo)}</strong>
@@ -219,8 +231,15 @@ export function ProyectoFacturasQuickModal({
                             size="sm"
                             disabled={isBusy}
                             onClick={() => {
-                              setPayingFacturaId(payingFacturaId === f.id ? null : f.id);
-                              setQuickBanco(f.banco_pago === 'EFECTIVO' ? 'EFECTIVO' : 'SANTANDER');
+                              if (payingFacturaId === f.id) {
+                                setPayingFacturaId(null);
+                              } else {
+                                setPayingFacturaId(f.id);
+                                setQuickBanco(
+                                  f.banco_pago === 'EFECTIVO' ? 'EFECTIVO' : 'SANTANDER'
+                                );
+                                setQuickMonto(String(f.total));
+                              }
                             }}
                             className="h-8 text-xs bg-white font-medium"
                           >
@@ -229,7 +248,7 @@ export function ProyectoFacturasQuickModal({
                             ) : (
                               <>
                                 <CheckCircle2 className="w-3.5 h-3.5 mr-1.5 text-zinc-600" />
-                                Marcar pagado
+                                Registrar pago
                               </>
                             )}
                           </Button>
@@ -265,21 +284,56 @@ export function ProyectoFacturasQuickModal({
                     </div>
 
                     {payingFacturaId === f.id && f.estado_pago !== 'PAGADO' && (
-                      <div className="rounded-lg border border-zinc-200 bg-zinc-50/90 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <div className="flex-1 space-y-1">
-                          <span className="text-[11px] font-semibold text-zinc-700 block">
-                            ¿Dónde ingresó el pago?
-                          </span>
-                          <BancoSelector value={quickBanco} onChange={setQuickBanco} />
+                      <div className="rounded-lg border border-zinc-200 bg-zinc-50/90 p-3 space-y-3">
+                        <div className="grid sm:grid-cols-2 gap-3">
+                          <div className="space-y-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[11px] font-semibold text-zinc-700">
+                                Monto total pagado (CLP)
+                              </span>
+                              <div className="flex items-center gap-2 text-[11px]">
+                                <button
+                                  type="button"
+                                  onClick={() => setQuickMonto(String(Math.round(f.total * 0.5)))}
+                                  className="font-semibold text-zinc-600 hover:text-zinc-900 hover:underline"
+                                >
+                                  50%
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setQuickMonto(String(f.total))}
+                                  className="font-semibold text-zinc-800 hover:underline"
+                                >
+                                  100%
+                                </button>
+                              </div>
+                            </div>
+                            <Input
+                              type="number"
+                              min="0"
+                              step="1"
+                              value={quickMonto}
+                              onChange={(e) => setQuickMonto(e.target.value)}
+                              className="h-9 bg-white text-sm tabular-nums"
+                            />
+                          </div>
+
+                          <div className="space-y-1">
+                            <span className="text-[11px] font-semibold text-zinc-700 block">
+                              ¿Dónde ingresó el pago?
+                            </span>
+                            <BancoSelector value={quickBanco} onChange={setQuickBanco} />
+                          </div>
                         </div>
-                        <div className="flex items-center gap-1.5 self-end">
+
+                        <div className="flex items-center justify-end gap-1.5">
                           <Button
                             type="button"
                             variant="outline"
                             size="sm"
                             disabled={isBusy}
                             onClick={() => setPayingFacturaId(null)}
-                            className="h-9 text-xs bg-white"
+                            className="h-8 text-xs bg-white"
                           >
                             Cancelar
                           </Button>
@@ -287,8 +341,10 @@ export function ProyectoFacturasQuickModal({
                             type="button"
                             size="sm"
                             disabled={isBusy}
-                            onClick={() => handleMarcarPagado(f, quickBanco)}
-                            className="h-9 text-xs bg-zinc-900 hover:bg-zinc-800 text-white"
+                            onClick={() =>
+                              handleRegistrarPago(f, parseFloat(quickMonto) || 0, quickBanco)
+                            }
+                            className="h-8 text-xs bg-zinc-900 hover:bg-zinc-800 text-white"
                           >
                             {isBusy && <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />}
                             Confirmar pago

@@ -124,6 +124,8 @@ export function ProyectoFacturaModal({
     setEstadoPago(nextEstado);
     if (nextEstado === 'PENDIENTE' || nextEstado === 'EN_ESPERA') {
       setMontoPagado('0');
+    } else if (nextEstado === 'PARCIAL' && parsedPagado <= 0 && calculados.total > 0) {
+      setMontoPagado(String(Math.round(calculados.total * 0.5)));
     } else if (nextEstado === 'PAGADO' && calculados.total > 0 && parsedPagado < calculados.total) {
       setMontoPagado(String(calculados.total));
     }
@@ -145,6 +147,10 @@ export function ProyectoFacturaModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (estadoPago === 'PARCIAL' && parsedPagado <= 0) {
+      toast.error('Para marcar como Abono parcial, ingresa el monto abonado mayor a $0');
+      return;
+    }
     setSaving(true);
 
     const hasPayment = parsedPagado > 0 && (estadoPago === 'PARCIAL' || estadoPago === 'PAGADO');

@@ -199,9 +199,13 @@ export function ProyectosTableView({
                     <span className="text-xs text-zinc-500 tabular-nums">
                       {hasFacturas
                         ? hasPendiente
-                          ? `Fact. ${p.numeros_factura || p.facturas_count} · Pend: ${formatCLP(
-                              p.pendiente_pago
-                            )}`
+                          ? Number(p.total_pagado || 0) > 0
+                            ? `Fact. ${p.numeros_factura || p.facturas_count} · Cobrado: ${formatCLP(
+                                p.total_pagado
+                              )} · Pend: ${formatCLP(p.pendiente_pago)}`
+                            : `Fact. ${p.numeros_factura || p.facturas_count} · Pend: ${formatCLP(
+                                p.pendiente_pago
+                              )}`
                           : `Fact. ${p.numeros_factura || p.facturas_count} · Pagado`
                         : 'Por facturar'}
                     </span>
@@ -400,9 +404,22 @@ export function ProyectosTableView({
                               ? `Fact. ${p.numeros_factura}`
                               : `${p.facturas_count} fact.`}
                           </span>
-                          <span className="text-[11px] text-zinc-500">
-                            {hasPendiente ? `Pend: ${formatCLP(p.pendiente_pago)}` : 'Pagado'}
-                          </span>
+                          {hasPendiente ? (
+                            <div className="space-y-0.5">
+                              {Number(p.total_pagado || 0) > 0 && (
+                                <span className="text-[11px] text-emerald-700 font-medium block">
+                                  Cobrado: {formatCLP(p.total_pagado)}
+                                </span>
+                              )}
+                              <span className="text-[11px] text-rose-600 block">
+                                Pend: {formatCLP(p.pendiente_pago)}
+                              </span>
+                            </div>
+                          ) : (
+                            <span className="text-[11px] text-emerald-700 font-medium">
+                              Pagado
+                            </span>
+                          )}
                         </div>
                       ) : (
                         <span className="text-zinc-400">Por facturar</span>

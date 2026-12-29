@@ -1180,6 +1180,11 @@ export async function createProyectoFactura(
         : undefined;
     if (requestedEstado === 'PENDIENTE' || requestedEstado === 'EN_ESPERA') {
       montoPagado = 0;
+    } else if (requestedEstado === 'PARCIAL' && montoPagado <= 0) {
+      return {
+        success: false,
+        error: 'Para marcar como Abono parcial, ingresa el monto abonado mayor a $0',
+      };
     } else if (requestedEstado === 'PAGADO' && total > 0 && montoPagado < total) {
       montoPagado = total;
     }
@@ -1298,6 +1303,11 @@ export async function updateProyectoFactura(
         : undefined;
     if (requestedEstado === 'PENDIENTE' || requestedEstado === 'EN_ESPERA') {
       montoPagado = 0;
+    } else if (requestedEstado === 'PARCIAL' && montoPagado <= 0) {
+      return {
+        success: false,
+        error: 'Para marcar como Abono parcial, ingresa el monto abonado mayor a $0',
+      };
     } else if (requestedEstado === 'PAGADO' && total > 0 && montoPagado < total) {
       montoPagado = total;
     }

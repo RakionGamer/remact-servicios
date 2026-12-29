@@ -137,6 +137,15 @@ export function ProyectoKanbanCard({
 
   const hasFacturas = proyecto.facturas_count > 0;
   const hasPendiente = (proyecto.pendiente_pago || 0) > 0;
+  const totalPagado = Number(proyecto.total_pagado || 0);
+  const hasPagadoParcial = totalPagado > 0 && hasPendiente;
+  const proyectoTotalClp =
+    proyecto.moneda === 'CLP'
+      ? proyecto.total
+      : proyecto.valor_uf
+      ? Math.round(proyecto.total * proyecto.valor_uf)
+      : 0;
+  const porFacturar = Math.max(proyectoTotalClp - Number(proyecto.total_facturado || 0), 0);
 
   return (
     <div
@@ -342,7 +351,7 @@ export function ProyectoKanbanCard({
             )}
 
             {isAdmin && (
-              <div className="col-span-2 pt-2 border-t border-zinc-200/70 flex items-center justify-between gap-2 text-[11px]">
+              <div className="col-span-2 pt-2 border-t border-zinc-200/70 flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
                 <span className="text-zinc-500 font-medium truncate">
                   {hasFacturas
                     ? proyecto.numeros_factura
@@ -350,21 +359,41 @@ export function ProyectoKanbanCard({
                       : `${proyecto.facturas_count} factura(s)`
                     : 'Sin facturas registradas'}
                 </span>
-                {hasFacturas ? (
-                  hasPendiente ? (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 font-semibold shrink-0">
-                      Pend: {formatCLP(proyecto.pendiente_pago)}
-                    </span>
+                <div className="flex flex-wrap items-center justify-end gap-1 ml-auto">
+                  {hasFacturas ? (
+                    hasPagadoParcial ? (
+                      <>
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold shrink-0 tabular-nums">
+                          Cobrado: {formatCLP(totalPagado)}
+                        </span>
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 font-semibold shrink-0 tabular-nums">
+                          Pend: {formatCLP(proyecto.pendiente_pago)}
+                        </span>
+                      </>
+                    ) : hasPendiente ? (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 font-semibold shrink-0 tabular-nums">
+                        Pend: {formatCLP(proyecto.pendiente_pago)}
+                      </span>
+                    ) : porFacturar > 100 ? (
+                      <>
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold shrink-0 tabular-nums">
+                          Cobrado: {formatCLP(totalPagado)}
+                        </span>
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 font-semibold shrink-0 tabular-nums">
+                          Por fact: {formatCLP(porFacturar)}
+                        </span>
+                      </>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold shrink-0">
+                        Pagado
+                      </span>
+                    )
                   ) : (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold shrink-0">
-                      Pagado
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 font-semibold shrink-0">
+                      Por facturar
                     </span>
-                  )
-                ) : (
-                  <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 font-semibold shrink-0">
-                    Por facturar
-                  </span>
-                )}
+                  )}
+                </div>
               </div>
             )}
           </div>
