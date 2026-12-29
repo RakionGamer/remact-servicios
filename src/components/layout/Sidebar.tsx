@@ -63,7 +63,7 @@ export async function AppSidebar() {
       <SidebarContent className="bg-white px-1.5 py-2.5">
         <SidebarGroup className="p-1">
           <SidebarGroupContent>
-            <SidebarNav items={filteredItems} />
+            <SidebarNav items={filteredItems} userId={auth?.id ?? null} />
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
